@@ -27,5 +27,11 @@ document-restriction filters, all under the same RLS policies as the rest of the
 * One store, one backup, and transactional ingestion and deletion.
 * Measured result (see [PERFORMANCE.md](../PERFORMANCE.md)): at roughly 6k chunks per KB the
   planner picks an exact scan over the `(org_id, knowledge_base_id)` index, which is accurate and
-  takes about 43 ms. HNSW is used once a KB is large enough to benefit.
+  takes about 43 ms.
+* Follow-up (migration 0004, opt-in `RAG_SEMANTIC_STRATEGY=hnsw`): on a 62k-chunk KB the planner
+  still avoided HNSW at a useful `ef_search`, so the app can force an index-ordered candidate scan.
+  * That path is 14–20x faster.
+  * Recall@30 was 0.86–0.96, depending on the queries, after rebuilding with `ef_construction = 200`.
+  * Exact search remains the default.
+  * The index is global across tenants, so small KBs filter poorly. Per-KB partial indexes or partitioning are the scale path.
 * Changing the embedding model requires reindexing, which the reindex endpoint and job provide.

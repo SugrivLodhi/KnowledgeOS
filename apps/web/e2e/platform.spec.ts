@@ -130,7 +130,9 @@ test("MCP server discovery keeps tools disabled until enabled", async () => {
   await expect(page.getByText("calculate", { exact: true })).toBeVisible({ timeout: 30_000 });
   const toggle = page.locator("tr", { hasText: "calculate" }).getByLabel("Disabled");
   await expect(toggle).not.toBeChecked();
-  await toggle.check();
+  // click(), not check(): the label flips to "Enabled" on click, so check()'s re-query of the
+  // "Disabled" locator races the re-render. The next assertion verifies the new state.
+  await toggle.click();
   await expect(page.locator("tr", { hasText: "calculate" }).getByLabel("Enabled")).toBeChecked();
 });
 

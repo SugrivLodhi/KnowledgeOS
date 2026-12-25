@@ -161,6 +161,7 @@ async def main() -> int:
     ap.add_argument("--requests", type=int, default=200)
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--chats", type=int, default=20)
+    ap.add_argument("--warmup", type=int, default=40, help="discarded requests per search mode")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
@@ -249,6 +250,18 @@ async def main() -> int:
         questions = [" ".join(rng.sample(VOCAB, 4)) + "?" for _ in range(50)]
         report["plans"] = await explain(uuid.UUID(org), uuid.UUID(user), uuid.UUID(kb), questions[0])
 
+        def search(m: str) -> Any:
+            return lambda i: c.post(
+                "/rag/search",
+                json={"query": questions[i % len(questions)], "knowledge_base_ids": [kb],
+                      "options": {"mode": m, "top_k": 8}},
+            )
+
+        # Warm-up (discarded): without it the first mode measured absorbs cold caches and the
+        # autovacuum/analyze that follows a bulk ingest, which skewed earlier hybrid numbers.
+        for mode in ("hybrid", "keyword", "semantic"):
+            await load(c, f"warmup {mode}", args.warmup, args.concurrency, search(mode))
+
         lat = []
         lat.append(await load(c, "GET /auth/me (baseline)", args.requests, args.concurrency, lambda i: c.get("/auth/me")))
         for mode in ("hybrid", "keyword", "semantic"):
@@ -258,11 +271,7 @@ async def main() -> int:
                     f"POST /rag/search ({mode}, k=8)",
                     args.requests,
                     args.concurrency,
-                    lambda i, m=mode: c.post(
-                        "/rag/search",
-                        json={"query": questions[i % len(questions)], "knowledge_base_ids": [kb],
-                              "options": {"mode": m, "top_k": 8}},
-                    ),
+                    search(mode),
                 )
             )
 

@@ -81,10 +81,73 @@ Against the target of **p95 < 300 ms excluding model time**:
   is spare capacity; it does not reduce Postgres's total work. That work is dominated by the
   exact vector scan, which reads all ~6,200 TOASTed 6 KB embeddings (about 40k buffer hits) per
   query.
-* Next options, not yet done: steer filtered vector queries onto the HNSW index (an approximate
-  search, so recall has to be checked against the eval gate), `halfvec` storage to halve the bytes
+* Steering vector queries onto the HNSW index is now available as an opt-in (next section). At
+  this KB size it does not help: exact and HNSW both took about 43 ms per query under 8-way load,
+  although HNSW read 11x fewer buffers. Remaining options are `halfvec` storage to halve the bytes
   read, and more API workers / CPU. See the roadmap.
 * With a real model, time-to-first-token adds the provider's first-token latency.
+
+### Approximate (HNSW) semantic search: opt-in
+
+`RAG_SEMANTIC_STRATEGY=hnsw` sends semantic queries on large KBs through the HNSW index. Exact
+search remains the default, for the recall reasons below.
+
+**How it works** (`app/modules/rag/retrieval.py`):
+
+* An index-ordered scan collects `RAG_TOP_K x RAG_HNSW_OVERFETCH` candidates per KB.
+  * The planner prices the index above an exact scan at a high `ef_search`, even on large KBs.
+  * The candidate statement therefore runs with sequential scans, bitmap scans and sorts disabled.
+  * Previous settings are restored right after the statement.
+* The usual version, deletion, permission and metadata filters are then applied to those candidates.
+* Exact search still runs in three cases:
+  * KBs below `RAG_HNSW_MIN_CHUNKS` (default 20,000), where it is cheap and exact.
+  * Narrow filters (document ids, tags, metadata).
+  * Whenever fewer than `top_k` candidates survive the filters, so results are never dropped.
+
+**Index build quality matters.** Migration `0004` rebuilds the index with `ef_construction = 200`
+(it was 64). The rebuild uses `CREATE INDEX CONCURRENTLY`, then swaps the new index in.
+
+| Index (62,156-chunk KB; 70,856 in the table) | recall@30 at ef_search 100 | 200 | 400 |
+|---|---|---|---|
+| `ef_construction = 64` (before) | 0.55 | 0.69 | 0.81 |
+| `ef_construction = 200`, parallel build, 1 GB `maintenance_work_mem` | — | 0.76 | 0.86 |
+| `ef_construction = 200`, serial build, 64 MB | — | 0.76 | 0.86 |
+
+* These rows use the app's code path with synthetic text queries (2–6 vocabulary words) embedded by the fake provider.
+* Recall is tie-aware: it is computed against the exact top 30.
+* The 64 MB build took 691 s versus 237 s with 1 GB, with the same recall. Memory buys build time, not quality.
+* The migration reads `HNSW_BUILD_MAINTENANCE_WORK_MEM` (default `1GB`).
+* Parallel builds keep the graph in shared memory. Docker's default 64 MB `/dev/shm` made them fail with `DiskFullError`. The compose `postgres` service now sets `shm_size: 2g`, which must exceed that memory setting.
+* One in-transaction experiment reported recall 1.00. I could not reproduce it through the migration path and do not rely on it.
+
+**Recall depends on the queries.** `scripts/hnsw_recall.py` builds each query from stored chunk
+vectors (the sum of two random chunks), so it makes no API calls. On the same 62k-chunk KB and the
+same index:
+
+| Query vectors | ef_search | recall@30 mean | p5 | min | p50 latency |
+|---|---|---|---|---|---|
+| exact (ground truth) | — | 1.000 | — | — | 123 ms |
+| stored-vector queries | 100 | 0.869 | 0.633 | 0.033 | 6.9 ms |
+| stored-vector queries | 200 | 0.941 | 0.800 | 0.033 | 11.1 ms |
+| stored-vector queries | 400 | 0.963 | 0.867 | 0.067 | 19.1 ms |
+
+* The two tables use different queries on the same index.
+* Queries close to the data (stored-vector) reach 0.96 recall. Short synthetic text queries, which sit far from every chunk, reach 0.86.
+* In both cases some individual queries lose almost all of their true neighbours.
+* The `p50 latency` column is the bare SQL.
+
+**Latency through the app path** (one client, 62k-chunk KB):
+
+* Exact semantic search took 450–695 ms p50, including the visibility joins.
+* HNSW at `ef_search = 400` took about 33 ms, 14–20x faster.
+* On the 6k-chunk KB (9 % of the table), HNSW recall was about 0.81 at 31 ms versus about 39 ms exact. That gain is not worth the recall loss, hence the 20k-chunk gate.
+
+**Decision:**
+
+* Exact search stays the default.
+* Turn HNSW on only after running `scripts/hnsw_recall.py` against a large KB with real embeddings and accepting the result.
+* The index spans all tenants. Small KBs in a large table filter poorly, which `hnsw.iterative_scan` mitigates but does not fix.
+* The scale path is per-KB partial indexes or partitioning (roadmap).
 
 ### Query plans (6,216 chunks in one KB)
 
@@ -119,6 +182,8 @@ vocabularies), the GIN index is used.
 
 ## Reproducing and extending
 
-* Larger corpora: `--docs 3000 --paragraphs 60` (expect HNSW plans past roughly 50k chunks per KB).
+* Larger corpora: `--docs 3000 --paragraphs 60` (about 62k chunks; used for the HNSW numbers above).
+* HNSW recall on your own data: `cd apps/api && uv run python ../../scripts/hnsw_recall.py <kb-uuid> --ef 200 400`.
+* `perf.py --warmup N` (default 40) sends N discarded requests per search mode before measuring.
 * Higher concurrency: `--concurrency 32` to find the knee. Raise `DB_POOL_SIZE` and API workers to match.
 * A raw JSON report, plans included, is written with `--out`.

@@ -157,7 +157,7 @@ class DocumentChunk(UUIDPkMixin, Base):
             "ix_document_chunks_embedding_hnsw",
             "embedding",
             postgresql_using="hnsw",
-            postgresql_with={"m": 16, "ef_construction": 64},
+            postgresql_with={"m": 16, "ef_construction": 200},  # migration 0004
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
     )

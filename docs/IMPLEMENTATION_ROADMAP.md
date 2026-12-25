@@ -34,9 +34,14 @@ Ordered by expected value:
 1. **Live model validation.** Run `tests/live` and the eval gate with a real key. Tune the
    chunking and rerank defaults with real embeddings.
 2. **Hybrid search under load.** Hybrid p95 is still above 300 ms at 8 concurrent clients on a laptop.
-   The dominant cost is the exact vector scan, which reads every embedding in the KB. Evaluate
-   steering filtered queries onto the HNSW index (recall measured by the eval gate), `halfvec`
-   storage to halve the bytes read, and more API workers (see [PERFORMANCE.md](PERFORMANCE.md)).
+   The dominant cost is the exact vector scan, which reads every embedding in the KB.
+   * Opt-in HNSW search (`RAG_SEMANTIC_STRATEGY=hnsw`) is built. It is 14–20x faster on a 62k-chunk KB, at a recall of 0.86–0.96.
+   * Next steps:
+     * Measure recall with real embeddings (`scripts/hnsw_recall.py`).
+     * Per-KB partial indexes or partitioning, so small KBs in a large shared table also get selective graphs.
+     * `halfvec` storage to halve the bytes read.
+     * More API workers.
+   * See [PERFORMANCE.md](PERFORMANCE.md).
 3. **Guardrail tuning.** The model classifier is built. Measure its false-positive rate with real
    traffic, and consider screening plain chat mode as well.
 4. **Agent handoffs.** Add a specialist compare/extract agent where single-agent tool use is not

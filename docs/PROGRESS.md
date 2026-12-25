@@ -9,7 +9,7 @@ in this environment is listed under *Known gaps*, not claimed.
 | Check | Result |
 |---|---|
 | Backend lint / format / types / import contracts | ruff clean, format clean (170 files), mypy clean (129 files), 2 contracts kept |
-| Backend tests | **189 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %** |
+| Backend tests | **194 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %** |
 | Flakiness check | 7 consecutive full-suite runs green after the teardown fix. An 8th run was invalidated by an overlapping manual run, and the final gate run above was green |
 | Eval regression gate (fake provider) | passed: hit@5 1.00, MRR 0.975, citation validity 1.00, faithfulness 1.00 (thresholds 0.8 / 0.6 / 0.95) |
 | Frontend | eslint clean, tsc clean, Vitest **51 passed**, `next build` OK (inside the web image build) |
@@ -60,7 +60,10 @@ in this environment is listed under *Known gaps*, not claimed.
    so with `API_WORKERS>1` each scrape sees one worker. Multiprocess mode is on the roadmap.
 7. **Hybrid / semantic p95 under load** is about 350–400 ms at 8 concurrent clients on a shared
    laptop, above the 300 ms target. It is met at 1 client (hybrid p50 74 ms) and by keyword search
-   under load (p95 107 ms). The remaining cost is the exact vector scan
-   ([PERFORMANCE.md](PERFORMANCE.md)).
+   under load (p95 107 ms). The remaining cost is the exact vector scan.
+   * Opt-in HNSW search cuts a 62k-chunk KB from 450–695 ms to about 33 ms.
+   * Its recall is 0.86–0.96 on synthetic data, and some individual queries lose most of their neighbours.
+   * It is therefore off by default, and its recall on real embeddings is **untested**.
+   * Details in [PERFORMANCE.md](PERFORMANCE.md).
 8. **Out of scope for v1**, per the requirements: SSO/SAML, billing, OCR, external connectors,
    Kubernetes manifests.

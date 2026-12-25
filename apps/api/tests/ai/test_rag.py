@@ -220,12 +220,13 @@ async def test_hybrid_embedding_failure_cancels_keyword_branch(account, monkeypa
 async def test_custom_plans_scoped_to_the_keyword_statement(account):
     from sqlalchemy import text
 
+    from app.core.config import get_settings
     from app.core.db import tenant_session
     from app.modules.rag.retrieval import _custom_plans, _hnsw_settings
 
     async with tenant_session(account.org_id, account.user_id) as s:
         await _hnsw_settings(s)
-        assert await s.scalar(text("SHOW hnsw.ef_search")) == "100"
+        assert await s.scalar(text("SHOW hnsw.ef_search")) == str(get_settings().rag_hnsw_ef_search)
         async with _custom_plans(s):
             assert await s.scalar(text("SHOW plan_cache_mode")) == "force_custom_plan"
         assert await s.scalar(text("SHOW plan_cache_mode")) == "auto"  # restored for later statements
@@ -233,3 +234,131 @@ async def test_custom_plans_scoped_to_the_keyword_statement(account):
         async with _custom_plans(s):
             pass
         assert await s.scalar(text("SHOW plan_cache_mode")) == "force_generic_plan"  # previous value, not a default
+
+
+async def _semantic_ids(acc, kb, query, monkeypatch, strategy, **opts):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "rag_semantic_strategy", strategy)
+    monkeypatch.setattr(get_settings(), "rag_hnsw_min_chunks", 0)  # exercise HNSW on the small corpus
+    body = {"query": query, "knowledge_base_ids": [kb], "options": {"mode": "semantic", **opts}}
+    r = await acc.post("/api/v1/rag/search", json=body)
+    assert r.status_code == 200, r.text
+    return [x["chunk_id"] for x in r.json()["results"]]
+
+
+async def test_hnsw_strategy_matches_exact_on_eval_set(account, monkeypatch):
+    kb = await ingest_corpus(account)
+    for case in load_eval()["cases"]:
+        exact = await _semantic_ids(account, kb, case["question"], monkeypatch, "exact", top_k=5)
+        hnsw = await _semantic_ids(account, kb, case["question"], monkeypatch, "hnsw", top_k=5)
+        assert hnsw == exact, case["question"]
+
+
+async def test_hnsw_falls_back_to_exact_when_candidates_are_not_visible(client, account, monkeypatch):
+    """The nearest chunks are restricted: the HNSW candidate set has nothing a viewer may see, so the
+    exact query must run and still return the best visible chunks."""
+    from app.core.config import get_settings
+    from app.modules.rag import retrieval
+
+    kb = await ingest_corpus(account)
+    secret = b"Bluebird acquisition codename Bluebird board confidential Bluebird acquisition."
+    for i in range(3):
+        await upload(account, kb, f"board-{i}.txt", secret + bytes(str(i), "ascii"), restricted="true")
+    viewer = await register(client)
+    await add_member(account, viewer)
+    viewer.org_id = account.org_id
+    await account.post(
+        f"/api/v1/workspaces/{account.workspace_id}/members", json={"user_id": str(viewer.user_id), "role": "viewer"}
+    )
+    monkeypatch.setattr(get_settings(), "rag_hnsw_overfetch", 1)
+    calls = []
+    real = retrieval._semantic_candidates
+
+    async def spy(*a, **k):
+        rows = await real(*a, **k)
+        calls.append(len(rows))
+        return rows
+
+    monkeypatch.setattr(retrieval, "_semantic_candidates", spy)
+    q = "Bluebird acquisition codename"
+    hnsw = await _semantic_ids(viewer, kb, q, monkeypatch, "hnsw", top_k=3, candidate_k=3)
+    exact = await _semantic_ids(viewer, kb, q, monkeypatch, "exact", top_k=3, candidate_k=3)
+    assert calls and calls[0] < 3  # candidates were filtered away ...
+    assert hnsw == exact and len(hnsw) == 3  # ... and the fallback still returned the best visible chunks
+    owner = await _semantic_ids(account, kb, q, monkeypatch, "hnsw", top_k=3, candidate_k=3)
+    assert set(owner) != set(hnsw)  # the owner does see the restricted chunks
+
+
+async def test_narrow_filters_use_exact_search(account, monkeypatch):
+    from app.modules.rag import retrieval
+
+    kb = await ingest_corpus(account)
+    docs = (await account.get(f"/api/v1/knowledge-bases/{kb}/documents")).json()["items"]
+    target = next(d for d in docs if d["title"] == "hr-leave-policy.md")
+
+    async def never(*_a, **_k):
+        raise AssertionError("HNSW candidates must not be used with narrow filters")
+
+    monkeypatch.setattr(retrieval, "_semantic_candidates", never)
+    r = await account.post(
+        "/api/v1/rag/search",
+        json={
+            "query": "password length",
+            "knowledge_base_ids": [kb],
+            "options": {"mode": "semantic"},
+            "filters": {"document_ids": [target["id"]]},
+        },
+    )
+    assert r.status_code == 200 and r.json()["results"]
+    assert {x["document_title"] for x in r.json()["results"]} == {"hr-leave-policy.md"}
+
+
+async def test_small_kbs_use_exact_search(account, monkeypatch):
+    """Below RAG_HNSW_MIN_CHUNKS the exact scan is cheap and perfectly accurate: no index walk."""
+    from app.core.config import get_settings
+    from app.modules.rag import retrieval
+
+    kb = await ingest_corpus(account)
+
+    async def never(*_a, **_k):
+        raise AssertionError("HNSW candidates must not be used for a small KB")
+
+    monkeypatch.setattr(retrieval, "_semantic_candidates", never)
+    assert get_settings().rag_hnsw_min_chunks > 1000
+    r = await account.post(
+        "/api/v1/rag/search",
+        json={"query": "parental leave", "knowledge_base_ids": [kb], "options": {"mode": "semantic"}},
+    )
+    assert r.status_code == 200 and r.json()["results"]
+
+
+async def test_hnsw_candidate_query_uses_the_index(account):
+    """The forced settings put an ORDER BY distance query on the HNSW index even on a tiny table,
+    and are restored afterwards."""
+    from sqlalchemy import text
+
+    from app.core.db import tenant_session
+    from app.modules.rag import retrieval
+    from app.providers.fake.provider import fake_embed
+
+    kb = await ingest_corpus(account)
+    async with tenant_session(account.org_id, account.user_id) as s:
+        await retrieval._hnsw_settings(s)
+        async with retrieval._scoped_settings(s, retrieval._FORCE_HNSW):
+            plan = (
+                (
+                    await s.execute(
+                        text(
+                            "EXPLAIN SELECT id FROM document_chunks WHERE knowledge_base_id = :kb "
+                            "ORDER BY embedding <=> CAST(:q AS vector) LIMIT 10"
+                        ),
+                        {"kb": kb, "q": str(fake_embed("parental leave", 1536))},
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        assert any("ix_document_chunks_embedding_hnsw" in line for line in plan), plan
+        assert await s.scalar(text("SHOW enable_seqscan")) == "on"
+        assert await s.scalar(text("SHOW hnsw.ef_search")) == "400"

@@ -24,7 +24,7 @@ from app.core.context import TenantCtx
 from app.core.db import tenant_session
 from app.core.types import WorkspaceRole
 from app.modules.knowledge.access import readable_kb_roles, visibility_for_kbs
-from app.modules.knowledge.models import Document, DocumentChunk
+from app.modules.knowledge.models import Document, DocumentChunk, DocumentVersion
 from app.modules.observability.metrics import RETRIEVAL_LATENCY
 from app.modules.observability.service import UsageCtx, embed, log_retrieval
 from app.modules.rag.query import rewrite_query
@@ -77,6 +77,11 @@ def _base(kb_roles: dict[uuid.UUID, WorkspaceRole], user_id: uuid.UUID, filters:
     return stmt
 
 
+def _narrow(filters: MetadataFilter) -> bool:
+    """Filters that shrink the candidate set enough that exact vector search is the right plan."""
+    return bool(filters.tags or filters.document_ids or filters.metadata)
+
+
 def _row_to_chunk(row: Any, score: float, kind: str) -> RetrievedChunk:
     return RetrievedChunk(
         chunk_id=row.id,
@@ -94,13 +99,48 @@ def _row_to_chunk(row: Any, score: float, kind: str) -> RetrievedChunk:
 
 
 async def _hnsw_settings(session: AsyncSession) -> None:
-    """Better recall for filtered HNSW scans (pgvector >= 0.8 iterative scans; a harmless placeholder
-    setting on older versions). Both settings in one round trip, transaction-local."""
+    """Transaction-local HNSW settings, one round trip. Iterative scans (pgvector >= 0.8) keep walking
+    the graph until enough rows pass the KB/RLS filters."""
     await session.execute(
         text(
-            "SELECT set_config('hnsw.ef_search', '100', true), set_config('hnsw.iterative_scan', 'relaxed_order', true)"
-        )
+            "SELECT set_config('hnsw.ef_search', :ef, true), set_config('hnsw.iterative_scan', 'relaxed_order', true)"
+        ),
+        {"ef": str(get_settings().rag_hnsw_ef_search)},
     )
+
+
+async def _kb_chunk_total(session: AsyncSession, kb_ids: list[uuid.UUID]) -> int:
+    """Chunks in the current versions of the KBs' live documents (from per-version counters)."""
+    total = await session.scalar(
+        select(func.coalesce(func.sum(DocumentVersion.chunk_count), 0))
+        .select_from(Document)
+        .join(DocumentVersion, DocumentVersion.id == Document.current_version_id)
+        .where(Document.knowledge_base_id.in_(kb_ids), Document.deleted_at.is_(None))
+    )
+    return int(total or 0)
+
+
+@contextlib.asynccontextmanager
+async def _scoped_settings(session: AsyncSession, values: dict[str, str]) -> AsyncIterator[None]:
+    """Set planner GUCs for the statement(s) inside, then restore each previous value."""
+    names = list(values)
+    prev = (
+        await session.execute(
+            text("SELECT " + ", ".join(f"current_setting(:n{i})" for i in range(len(names)))),
+            {f"n{i}": n for i, n in enumerate(names)},
+        )
+    ).one()
+    await session.execute(
+        text("SELECT " + ", ".join(f"set_config(:n{i}, :v{i}, true)" for i in range(len(names)))),
+        {**{f"n{i}": n for i, n in enumerate(names)}, **{f"v{i}": values[n] for i, n in enumerate(names)}},
+    )
+    try:
+        yield
+    finally:
+        await session.execute(
+            text("SELECT " + ", ".join(f"set_config(:n{i}, :v{i}, true)" for i in range(len(names)))),
+            {**{f"n{i}": n for i, n in enumerate(names)}, **{f"v{i}": v for i, v in enumerate(prev)}},
+        )
 
 
 @contextlib.asynccontextmanager
@@ -113,30 +153,88 @@ async def _custom_plans(session: AsyncSession) -> AsyncIterator[None]:
     The vector query shows the opposite under concurrency (custom 210 ms vs generic 52 ms p50 at 8
     clients), so this is scoped to the keyword statement only (see docs/PERFORMANCE.md).
     """
-    prev = await session.scalar(text("SELECT current_setting('plan_cache_mode')"))
-    await session.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
-    try:
+    async with _scoped_settings(session, {"plan_cache_mode": "force_custom_plan"}):
         yield
-    finally:
-        await session.execute(text("SELECT set_config('plan_cache_mode', :v, true)"), {"v": prev})
+
+
+# Steers the candidate query onto the HNSW index. At a high ef_search the planner prices the index
+# above an exact scan even on large KBs; with sequential/bitmap scans and explicit sorts priced out,
+# an index-ordered scan is the only cheap way to produce ORDER BY distance LIMIT n.
+_FORCE_HNSW = {"enable_seqscan": "off", "enable_bitmapscan": "off", "enable_sort": "off"}
 
 
 async def semantic_search(
-    session: AsyncSession, base: Select[Any], query_vec: list[float], limit: int, min_score: float | None
+    session: AsyncSession,
+    base: Select[Any],
+    query_vec: list[float],
+    limit: int,
+    min_score: float | None,
+    *,
+    kb_ids: list[uuid.UUID],
+    narrow: bool = False,
 ) -> list[RetrievedChunk]:
-    await _hnsw_settings(session)
-    distance = DocumentChunk.embedding.cosine_distance(query_vec)
-    stmt = (
-        base.add_columns((literal(1.0) - distance).label("score"))
-        .where(DocumentChunk.embedding.is_not(None))
-        .order_by(distance)
-        .limit(limit)
+    """Nearest chunks among those ``base`` lets this user see.
+
+    HNSW path (KBs with at least ``RAG_HNSW_MIN_CHUNKS`` chunks; smaller ones are scanned exactly,
+    which is cheap there and perfectly accurate): an index-ordered scan collects ``limit * overfetch``
+    candidates; ``base`` then applies the version/deletion/permission/metadata filters. The visible
+    candidates, in distance order, are exactly the top visible results whenever at least ``limit``
+    survive, so the only loss is the index's approximation. When fewer survive (restricted
+    documents, old versions, a tiny KB) the exact query runs, so results are never dropped.
+    ``narrow`` filters (document ids, tags, metadata) go straight to exact: the HNSW candidates
+    would rarely match them and the filtered set is small.
+    """
+    s = get_settings()
+    rows: list[Any] = []
+    use_hnsw = (
+        s.rag_semantic_strategy == "hnsw"
+        and not narrow
+        and await _kb_chunk_total(session, kb_ids) >= s.rag_hnsw_min_chunks
     )
-    rows = (await session.execute(stmt)).all()
+    if use_hnsw:
+        await _hnsw_settings(session)
+        rows = await _semantic_candidates(session, base, query_vec, limit, kb_ids, limit * s.rag_hnsw_overfetch)
+    if not use_hnsw or len(rows) < limit:
+        distance = DocumentChunk.embedding.cosine_distance(query_vec)
+        stmt = (
+            base.add_columns((literal(1.0) - distance).label("score"))
+            .where(DocumentChunk.embedding.is_not(None))
+            .order_by(distance)
+            .limit(limit)
+        )
+        rows = list((await session.execute(stmt)).all())
     out = [_row_to_chunk(r, float(r.score), "semantic") for r in rows]
     if min_score is not None:
         out = [c for c in out if c.score >= min_score]
     return out
+
+
+async def _semantic_candidates(
+    session: AsyncSession,
+    base: Select[Any],
+    query_vec: list[float],
+    limit: int,
+    kb_ids: list[uuid.UUID],
+    candidates: int,
+) -> list[Any]:
+    distance = DocumentChunk.embedding.cosine_distance(query_vec)
+    # Single-table, LIMITed subquery: an optimisation fence the planner can serve from the HNSW
+    # index (RLS still adds the org predicate inside it).
+    cand = (
+        select(DocumentChunk.id.label("cid"), distance.label("dist"))
+        .where(DocumentChunk.knowledge_base_id.in_(kb_ids), DocumentChunk.embedding.is_not(None))
+        .order_by(distance)
+        .limit(candidates)
+        .subquery("cand")
+    )
+    stmt = (
+        base.add_columns((literal(1.0) - cand.c.dist).label("score"))
+        .join(cand, cand.c.cid == DocumentChunk.id)
+        .order_by(cand.c.dist)
+        .limit(limit)
+    )
+    async with _scoped_settings(session, _FORCE_HNSW):
+        return list((await session.execute(stmt)).all())
 
 
 async def keyword_search(session: AsyncSession, base: Select[Any], query: str, limit: int) -> list[RetrievedChunk]:
@@ -185,6 +283,9 @@ async def _hybrid_lists(
     base: Select[Any],
     search_q: str,
     opts: RetrievalOptions,
+    *,
+    kb_ids: list[uuid.UUID],
+    narrow: bool,
 ) -> dict[str, list[RetrievedChunk]]:
     """Run the keyword branch concurrently with (query embedding -> semantic search).
 
@@ -201,7 +302,9 @@ async def _hybrid_lists(
     kw_task = asyncio.create_task(keyword_branch())
     try:
         [qvec] = await embed(uctx, [search_q], operation="query_embedding")
-        semantic = await semantic_search(session, base, qvec, opts.candidate_k, opts.min_score)
+        semantic = await semantic_search(
+            session, base, qvec, opts.candidate_k, opts.min_score, kb_ids=kb_ids, narrow=narrow
+        )
     except BaseException:
         kw_task.cancel()
         with contextlib.suppress(BaseException):
@@ -236,11 +339,15 @@ async def retrieve(
         base = _base(kb_roles, ctx.user_id, flt)
         lists: dict[str, list[RetrievedChunk]] = {}
         if opts.mode == "hybrid":
-            lists = await _hybrid_lists(session, ctx, uctx, base, search_q, opts)
+            lists = await _hybrid_lists(
+                session, ctx, uctx, base, search_q, opts, kb_ids=list(kb_roles), narrow=_narrow(flt)
+            )
             results = reciprocal_rank_fusion(lists, get_settings().rag_rrf_k)
         elif opts.mode == "semantic":
             [qvec] = await embed(uctx, [search_q], operation="query_embedding")
-            results = await semantic_search(session, base, qvec, opts.candidate_k, opts.min_score)
+            results = await semantic_search(
+                session, base, qvec, opts.candidate_k, opts.min_score, kb_ids=list(kb_roles), narrow=_narrow(flt)
+            )
         else:
             results = await keyword_search(session, base, search_q, opts.candidate_k)
         if opts.rerank and results:

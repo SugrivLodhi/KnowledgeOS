@@ -23,6 +23,9 @@ x-api-env: &api-env
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    # Parallel HNSW builds keep the graph in shared memory: must exceed HNSW_BUILD_MAINTENANCE_WORK_MEM
+    # (1GB by default, migration 0004). Docker's 64 MB default fails them.
+    shm_size: 2g
     environment:
       POSTGRES_USER: knowledgeos
       POSTGRES_PASSWORD: knowledgeos

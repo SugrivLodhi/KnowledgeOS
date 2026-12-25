@@ -92,6 +92,17 @@ class Settings(BaseSettings):
 
     # Keyword ranking: ts_rank (frequency, ~4x cheaper on broad matches) or ts_rank_cd (cover density).
     rag_keyword_rank: Literal["ts_rank", "ts_rank_cd"] = "ts_rank"
+    # Semantic search. "exact" (default) scans every embedding in the KB: perfect recall, cost linear
+    # in KB size (~40-50 ms at 6k chunks, ~450-680 ms at 62k on a laptop). "hnsw": for KBs with at
+    # least rag_hnsw_min_chunks chunks, an HNSW walk collects limit*overfetch candidates, then the
+    # permission/version filters apply, falling back to exact when fewer than limit survive.
+    # Measured recall@30 vs exact on a 62k-chunk KB (synthetic embeddings) was only ~0.85 at
+    # ef_search=400 (33 ms), so it is opt-in: check recall on real data first with
+    # scripts/hnsw_recall.py (docs/PERFORMANCE.md).
+    rag_semantic_strategy: Literal["exact", "hnsw"] = "exact"
+    rag_hnsw_min_chunks: int = Field(default=20_000, ge=0)
+    rag_hnsw_ef_search: int = Field(default=400, ge=10, le=1000)
+    rag_hnsw_overfetch: int = Field(default=2, ge=1, le=20)
 
     # Agents
     agent_max_turns: int = 10

@@ -26,7 +26,7 @@ important are:
 | AI | `AI_PROVIDER` (`auto`/`openai`/`fake`), `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `MODEL_CHAT_DEFAULT`, `MODEL_FAST`, `MODEL_EVAL_JUDGE`, `MODEL_EMBEDDING`, `EMBEDDING_DIMENSIONS`, `ALLOWED_CHAT_MODELS`, `MODEL_PRICING_JSON`, `OPENAI_TRACING_ENABLED` |
 | Guardrail | `GUARDRAIL_MODE` (`auto`/`heuristic`/`model`), `MODEL_GUARDRAIL`, `GUARDRAIL_BLOCK_THRESHOLD` (0.7), `GUARDRAIL_FAIL_CLOSED` (false), `GUARDRAIL_MAX_INPUT_CHARS` (8000) |
 | Limits | `MAX_UPLOAD_MB`, `RATE_LIMIT_PER_MINUTE_USER`, `RATE_LIMIT_PER_MINUTE_AUTH`, `DEFAULT_MONTHLY_TOKEN_QUOTA`, `DEFAULT_REQUESTS_PER_MINUTE` |
-| RAG | `RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_CONTEXT_TOKEN_BUDGET`, `RAG_MAX_CHUNKS_PER_DOCUMENT`, `RAG_RRF_K`, `RAG_KEYWORD_RANK` (`ts_rank`/`ts_rank_cd`) |
+| RAG | `RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_CONTEXT_TOKEN_BUDGET`, `RAG_MAX_CHUNKS_PER_DOCUMENT`, `RAG_RRF_K`, `RAG_KEYWORD_RANK` (`ts_rank`/`ts_rank_cd`), `RAG_SEMANTIC_STRATEGY` (`exact` default / `hnsw`; measure recall first with `scripts/hnsw_recall.py`), `RAG_HNSW_MIN_CHUNKS` (20000), `RAG_HNSW_EF_SEARCH` (400), `RAG_HNSW_OVERFETCH` (2) |
 | Retention | `DEFAULT_CONVERSATION_RETENTION_DAYS`, `SOFT_DELETE_PURGE_DAYS` |
 | Recovery | `STALE_JOB_SECONDS` (900), `STALE_EVAL_SECONDS` (7200), `WORKER_VISIBILITY_TIMEOUT_SECONDS` (1800) |
 | Integrations | `MCP_ALLOWED_HOSTS`, `OUTBOUND_HTTP_TIMEOUT_SECONDS` |
@@ -109,6 +109,16 @@ the corresponding services. Requirements:
 4. Restart `worker` gracefully (`SIGTERM` lets running tasks finish; unfinished ones are redelivered
    thanks to `acks_late`). Exactly one `beat` must run.
 5. Verify `/api/v1/health/ready`, run `scripts/smoke.py` against the environment, watch error rates.
+
+**Migration 0004 (HNSW rebuild).** This release rebuilds the vector index with
+`ef_construction = 200`.
+
+* The rebuild uses `CREATE INDEX CONCURRENTLY`, then swaps the new index in. Reads and writes continue, and the old index serves queries until the swap.
+* It takes minutes on large tables: about 4 minutes for 71k chunks with 1 GB of build memory, and 11.5 minutes with 64 MB.
+* Build memory comes from `HNSW_BUILD_MAINTENANCE_WORK_MEM` (default `1GB`), set on the `migrate` container.
+* The Postgres host needs that much free RAM.
+* For parallel builds, `/dev/shm` must be larger than that setting. The compose file sets `shm_size: 2g`. On managed Postgres, check the provider's limit or lower the value.
+* If a concurrent build is interrupted, it leaves an invalid `ix_document_chunks_embedding_hnsw_new`. Re-running the migration drops and rebuilds it.
 
 Rollback: redeploy the previous image tag. Downgrade migrations only if the release added a
 non-backward-compatible change (`alembic downgrade -1`; every revision implements `downgrade`, and
