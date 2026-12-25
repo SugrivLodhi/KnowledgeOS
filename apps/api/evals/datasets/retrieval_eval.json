@@ -1,0 +1,27 @@
+{
+  "name": "Generic multi-domain retrieval regression set",
+  "description": "Questions over HR, security, finance, product, support and research documents. expected_sources are document titles.",
+  "thresholds": {"hit_rate_at_5": 0.8, "mrr": 0.6, "citation_validity": 0.95},
+  "cases": [
+    {"question": "How many days of annual leave do full-time employees get?", "expected_answer": "25 days per year", "expected_sources": ["hr-leave-policy.md"]},
+    {"question": "When is a medical certificate required for sick leave?", "expected_answer": "For absences longer than 3 consecutive working days", "expected_sources": ["hr-leave-policy.md"]},
+    {"question": "How long is parental leave for primary caregivers?", "expected_answer": "16 weeks fully paid", "expected_sources": ["hr-leave-policy.md"]},
+    {"question": "What is the minimum password length?", "expected_answer": "14 characters", "expected_sources": ["it-security-standard.md"]},
+    {"question": "How quickly must a lost laptop or phishing email be reported?", "expected_answer": "Within 1 hour to security@example.com", "expected_sources": ["it-security-standard.md"]},
+    {"question": "Within how many days must operating system security patches be installed?", "expected_answer": "Within 7 days", "expected_sources": ["it-security-standard.md"]},
+    {"question": "What is the hotel reimbursement limit in London?", "expected_answer": "Up to 300 USD per night", "expected_sources": ["expense-policy.txt"]},
+    {"question": "What is the daily meal allowance when travelling?", "expected_answer": "60 USD", "expected_sources": ["expense-policy.txt"]},
+    {"question": "How long do I have to submit an expense report with receipts?", "expected_answer": "Within 30 days", "expected_sources": ["expense-policy.txt"]},
+    {"question": "What is the API rate limit on the standard plan?", "expected_answer": "600 requests per minute per key", "expected_sources": ["product-api-guide.md"]},
+    {"question": "How are webhook deliveries signed?", "expected_answer": "HMAC-SHA256 in the X-Orbit-Signature header", "expected_sources": ["product-api-guide.md"]},
+    {"question": "When do API keys expire?", "expected_answer": "After 90 days", "expected_sources": ["product-api-guide.md"]},
+    {"question": "What is the refund policy for annual subscriptions?", "expected_answer": "Full refund within 30 days of purchase", "expected_sources": ["support-faq.md"]},
+    {"question": "What are live chat support hours?", "expected_answer": "8am to 8pm UTC, Monday to Friday", "expected_sources": ["support-faq.md"]},
+    {"question": "How long is a password reset link valid?", "expected_answer": "30 minutes", "expected_sources": ["support-faq.md"]},
+    {"question": "How much lower did short sleepers score on working memory tests?", "expected_answer": "15 percent lower", "expected_sources": ["research-sleep-study.md"]},
+    {"question": "How many participants were in the sleep study?", "expected_answer": "1,200 adults", "expected_sources": ["research-sleep-study.md"]},
+    {"question": "When must new employees complete security awareness training?", "expected_answer": "Within the first 3 days", "expected_sources": ["onboarding-checklist.md"]},
+    {"question": "When does the probation review take place?", "expected_answer": "At the end of the third month", "expected_sources": ["onboarding-checklist.md"]},
+    {"question": "Is business class allowed for long flights?", "expected_answer": "Business class may be approved for flights over 6 hours by a director", "expected_sources": ["expense-policy.txt"]}
+  ]
+}
