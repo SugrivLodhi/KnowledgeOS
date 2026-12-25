@@ -105,7 +105,7 @@ async def start_run(session: AsyncSession, ctx: TenantCtx, turn: Any) -> uuid.UU
 
 async def stream_run_events(ctx: TenantCtx, run_id: uuid.UUID, start_id: str = "0") -> AsyncIterator[dict[str, Any]]:
     yield {"event": "run", "data": {"run_id": str(run_id)}}
-    async for _entry_id, event, data in events.tail(run_id, start_id=start_id):
+    async for entry_id, event, data in events.tail(run_id, start_id=start_id):
         if event == "ping":
             async with tenant_session(ctx.org_id, ctx.user_id) as s:
                 status = await s.scalar(select(AgentRun.status).where(AgentRun.id == run_id))
@@ -113,7 +113,8 @@ async def stream_run_events(ctx: TenantCtx, run_id: uuid.UUID, start_id: str = "
                 yield {"event": "status", "data": {"status": status.value}}
                 return
             continue
-        yield {"event": event, "data": data}
+        # The Redis stream entry id lets clients resume after a pause (?after=<id>).
+        yield {"event": event, "data": data, "id": entry_id}
 
 
 async def _require_run(session: AsyncSession, ctx: TenantCtx, run_id: uuid.UUID, *, manage: bool = False) -> AgentRun:

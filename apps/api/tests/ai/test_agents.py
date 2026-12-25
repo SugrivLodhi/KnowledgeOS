@@ -1,6 +1,8 @@
 """Agent workflow tests on the real Agents SDK runner with a deterministic model."""
 
 import asyncio
+import json
+import re
 
 from app.core.jobs import drain_inline_jobs
 from tests.corpus import ingest_corpus
@@ -155,3 +157,28 @@ async def test_cancel_awaiting_run(account):
     run_id = events[-1][1]["run_id"]
     r = await account.post(f"/api/v1/agent-runs/{run_id}/cancel")
     assert r.status_code == 200 and r.json()["status"] == "cancelled"
+
+
+async def test_run_events_resume_after_approval(account):
+    """Events carry ids so a client can follow a resumed run past the approval pause."""
+    a = await _agent(account, settings={"approval_required_tools": ["knowledge_search"]})
+    conv = await new_conversation(account, a["id"])
+    r = await account.post(
+        f"/api/v1/conversations/{conv}/messages", json={"content": 'tool:knowledge_search {"query": "x"}'}
+    )
+    pause_id = None
+    for block in re.split(r"\r?\n\r?\n", r.text):
+        if "event: approval_required" in block:
+            pause_id = next(line[3:].strip() for line in block.splitlines() if line.startswith("id:"))
+            run_id = json.loads(next(line[5:] for line in block.splitlines() if line.startswith("data:")))["run_id"]
+            approval_id = json.loads(next(line[5:] for line in block.splitlines() if line.startswith("data:")))[
+                "approvals"
+            ][0]["approval_id"]
+    assert pause_id
+    from app.core.jobs import drain_inline_jobs
+
+    await account.post(f"/api/v1/agent-runs/{run_id}/approvals/{approval_id}", json={"approve": True})
+    await drain_inline_jobs()
+    resumed = await account.get(f"/api/v1/agent-runs/{run_id}/events", params={"after": pause_id})
+    events = [e for e, _ in parse_sse(resumed.text)]
+    assert "approval_required" not in events and events[-1] == "done"
