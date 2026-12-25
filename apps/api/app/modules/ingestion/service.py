@@ -12,12 +12,14 @@ tracking) and can be retried.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import structlog
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.context import TenantCtx
 from app.core.db import tenant_session, utcnow
 from app.core.errors import NotFoundError, ValidationFailedError
@@ -72,7 +74,18 @@ async def process_version(job_id: str, org_id: str, force: bool = False) -> str:
             j.error = "skipped: version already indexed"
             return j.status.value
         if j.status == JobStatus.running:
-            return "running"
+            stale_before = utcnow() - timedelta(seconds=get_settings().stale_job_seconds)
+            if j.started_at is not None and j.started_at > stale_before:
+                return "running"  # duplicate delivery while the first attempt is still alive
+            # The previous worker died mid-job (redelivery or recover_stalled): reclaim it.
+            log.warning("ingestion_reclaimed", job_id=job_id, attempts=j.attempts)
+            if j.attempts >= MAX_ATTEMPTS:
+                msg = "Worker lost during processing too many times"
+                j.status, j.error, j.finished_at = JobStatus.failed, msg, utcnow()
+                version.status, version.error = DocumentStatus.failed, msg
+                if doc.current_version_id == version.id:
+                    doc.status = DocumentStatus.failed
+                return j.status.value
         j.status, j.started_at, j.attempts = JobStatus.running, utcnow(), j.attempts + 1
         version.status = DocumentStatus.processing
         if doc.current_version_id == version.id:
@@ -102,7 +115,6 @@ async def process_version(job_id: str, org_id: str, force: bool = False) -> str:
             raise ParseError("No chunks produced")
         texts = [f"{c.section_path}\n{c.text}" if c.section_path else c.text for c in chunks]
         vectors = await embed(UsageCtx(org_id=org, user_id=created_by, reference_id=version_id), texts)
-        from app.core.config import get_settings
 
         model = get_settings().model_embedding
         async with tenant_session(org) as s:

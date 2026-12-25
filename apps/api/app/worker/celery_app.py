@@ -25,10 +25,13 @@ celery_app.conf.update(
         "evals.*": {"queue": "evals"},
     },
     broker_connection_retry_on_startup=True,
+    # Unacked tasks of a dead worker are redelivered after this; recover_stalled is the backstop.
+    broker_transport_options={"visibility_timeout": s.worker_visibility_timeout_seconds},
     timezone="UTC",
     beat_schedule={
         "retention-purge-daily": {"task": "maintenance.retention_purge", "schedule": crontab(hour=3, minute=0)},
         "soft-delete-purge-hourly": {"task": "maintenance.purge_soft_deleted", "schedule": crontab(minute=15)},
+        "recover-stalled-jobs": {"task": "maintenance.recover_stalled", "schedule": crontab(minute="*/5")},
     },
 )
 

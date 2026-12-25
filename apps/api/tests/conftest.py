@@ -67,6 +67,11 @@ async def admin_engine() -> AsyncIterator[Any]:
 @pytest.fixture(autouse=True)
 async def _clean(admin_engine: Any) -> AsyncIterator[None]:
     yield
+    # Background jobs a test started inline (summaries, logs, resumed runs) must finish
+    # before TRUNCATE takes its ACCESS EXCLUSIVE locks, or the two can deadlock.
+    from app.core.jobs import drain_inline_jobs
+
+    await drain_inline_jobs(timeout=60)
     async with admin_engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {', '.join(TABLES)} RESTART IDENTITY CASCADE"))
     await get_redis().flushdb()

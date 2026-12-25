@@ -104,6 +104,14 @@ class Settings(BaseSettings):
     mcp_allowed_hosts: CsvList = []  # hosts allowed even if private (e.g. docker service names)
     outbound_http_timeout_seconds: float = 15.0
 
+    # Worker failure recovery. A job whose worker died is re-dispatched by the
+    # ``maintenance.recover_stalled`` beat job once it has been running/queued this long.
+    # Must exceed the longest legitimate job (agent runs are capped at 600 s).
+    stale_job_seconds: int = 900
+    stale_eval_seconds: int = 7200
+    # Redis broker redelivers unacknowledged (acks_late) tasks after this many seconds.
+    worker_visibility_timeout_seconds: int = 1800
+
     # Retention
     default_conversation_retention_days: int = 365
     soft_delete_purge_days: int = 7

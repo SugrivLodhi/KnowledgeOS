@@ -1,0 +1,111 @@
+# Production profile: layer over the base file.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Every secret is required (${VAR:?}); compose refuses to start without it and the
+# API's own production guard rejects development defaults. Data stores publish no
+# host ports; only Caddy (80/443) is exposed. See docs/DEPLOYMENT.md.
+name: knowledgeos-prod
+
+x-prod-env: &prod-env
+  ENVIRONMENT: production
+  DATABASE_URL: postgresql+asyncpg://knowledgeos_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD}@postgres:5432/knowledgeos
+  ADMIN_DATABASE_URL: postgresql+asyncpg://knowledgeos:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/knowledgeos
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY (Fernet key)}
+  AI_PROVIDER: ${AI_PROVIDER:-openai}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  CORS_ORIGINS: https://${DOMAIN:?set DOMAIN}
+  COOKIE_SECURE: "true"
+  MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      CREATE_TEST_DB: "false"
+
+  redis:
+    <<: *restart
+    ports: !reset []
+    # Password auth and AOF persistence so queued jobs survive a Redis restart.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+
+  s3:
+    <<: *restart
+    ports: !reset []
+    # Credentials come from the environment instead of the dev s3.json.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"knowledgeos","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=1024
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+
+  migrate:
+    environment: *prod-env
+
+  api:
+    <<: *restart
+    ports: !reset []
+    environment: *prod-env
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers",
+              "--forwarded-allow-ips", "*", "--workers", "${API_WORKERS:-2}"]
+
+  worker:
+    <<: *restart
+    environment: *prod-env
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO",
+              "--concurrency=${WORKER_CONCURRENCY:-4}", "-Q", "default,ingestion,agents,evals"]
+
+  beat:
+    <<: *restart
+    environment: *prod-env
+
+  web:
+    <<: *restart
+    ports: !reset []
+
+  # The bundled example MCP server is not part of a production deployment.
+  mcp-utilities:
+    profiles: ["examples"]
+    ports: !reset []
+    environment:
+      MCP_AUTH_TOKEN: ${MCP_UTILITIES_TOKEN:?set MCP_UTILITIES_TOKEN}
+
+  caddy:
+    image: caddy:2-alpine
+    <<: *restart
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  redisdata:
+  caddydata:
+  caddyconfig:

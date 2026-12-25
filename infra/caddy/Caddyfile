@@ -1,0 +1,15 @@
+# TLS termination for the production profile. Set DOMAIN to your public host name
+# (Caddy obtains a certificate automatically); "localhost" uses Caddy's internal CA.
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# The web app proxies /api to the API service; SSE responses must not be buffered.
+	reverse_proxy web:3000 {
+		flush_interval -1
+	}
+}

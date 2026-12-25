@@ -1,0 +1,62 @@
+# Progress
+
+Last updated: 2026-12-25. A phase is marked **Done** only when its acceptance criteria from
+[IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) are met and verified. Anything not verified
+in this environment is listed under *Known gaps*, not claimed.
+
+## Verification snapshot (final run, 2026-12-25)
+
+| Check | Result |
+|---|---|
+| Backend lint / format / types / import contracts | ruff clean, format clean (169 files), mypy clean (129 files), 2 contracts kept |
+| Backend tests | **178 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %** |
+| Flakiness check | 7 consecutive full-suite runs green after the teardown fix. An 8th run was invalidated by an overlapping manual run, and the final gate run above was green |
+| Eval regression gate (fake provider) | passed: hit@5 1.00, MRR 0.975, citation validity 1.00, faithfulness 1.00 (thresholds 0.8 / 0.6 / 0.95) |
+| Frontend | eslint clean, tsc clean, Vitest **51 passed**, `next build` OK (inside the web image build) |
+| End-to-end (Playwright, Compose stack, fake provider) | **8 passed** |
+| Smoke script vs. dev stack | passed |
+| Production profile (Caddy TLS, no exposed datastores) | validated locally: all services healthy, HTTPS 200 with HSTS, HTTP→HTTPS 308, smoke passed over HTTPS |
+| Secret scan (gitleaks, full history) | no leaks |
+| Performance | documented in [PERFORMANCE.md](PERFORMANCE.md) (300 docs / 6,216 chunks) |
+
+## Phases
+
+| Phase | Status | Evidence |
+|---|---|---|
+| 0 Requirements | Done | [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) |
+| 1 Architecture | Done | System / database / API / AI / security docs, [ADRs 0001–0011](adr/README.md) |
+| 2 Foundation | Done | Compose stack healthy; `/health/ready` checks DB, Redis, S3; CI workflow |
+| 3 Auth & tenancy | Done | `test_auth.py` (rotation, reuse detection, CSRF), `test_tenancy.py` (raw-SQL RLS proof), `test_permissions.py`, `test_authz_sweep.py` |
+| 4 Knowledge & documents | Done | `test_knowledge_ingestion.py`, `test_upload_hardening.py` |
+| 5 Ingestion | Done | Parser and chunker unit tests for every format; idempotency + failure/retry tests; worker-outage recovery verified live |
+| 6 RAG | Done | `tests/ai/test_rag.py`; eval gate above |
+| 7 Assistants & chat | Done | `test_assistants_chat.py`; e2e cited chat + source drawer |
+| 8 Agents | Done | `tests/ai/test_agents.py` (tools, guardrails, max_turns, timeout, approve/reject, cross-tenant); e2e approval flow |
+| 9 MCP | Done | `test_mcp.py` against the bundled server; e2e discover/enable |
+| 10 Memory | Done | Summary, memory and retention tests in the chat/maintenance suites |
+| 11 Observability & eval | Done | Usage records per call, `/metrics`, `test_evals.py`, CLI gate |
+| 12 Admin & analytics | Done | `test_admin.py` (quota 429, aggregates, audit coverage); e2e dashboard + audit filter |
+| 13 Hardening | Done | Authz sweep, upload fuzzing, SSRF unit tests, query plans + load numbers, stalled-job recovery (`test_recovery.py`, beat job), prod profile, CI, docs |
+
+## Known gaps (honest list)
+
+1. **Real OpenAI calls not exercised here.** No API key was available. The adapter is tested
+   against a mocked HTTP transport, and `tests/live` (4 tests) is ready but has **not been run**.
+   Model names in settings (`gpt-5.6-luna`, `gpt-5.4-mini`) must be checked against your account
+   before production.
+2. **CI workflow not executed on GitHub.** The repository has no remote. The workflow YAML is
+   validated, and every step was run locally, but not in Actions.
+3. **Heuristic input guardrail.** The prompt-injection screen is pattern-based. A model-based
+   classifier is on the roadmap.
+4. **Single agent.** Specialist handoffs (planned for compare/extract) are not built; tools cover
+   the workflow ([ADR-0008](adr/0008-agents-sdk-scope.md)).
+5. **Partial pricing table.** Built-in prices cover the embedding models and the GPT-4.1 family
+   only. The default chat models (`gpt-5.6-luna`, `gpt-5.4-mini`) are **not priced**: their calls
+   record a cost of 0 with `priced=false` until you supply current prices through
+   `MODEL_PRICING_JSON`. Token counts are always recorded.
+6. **`/metrics` with multiple uvicorn workers.** The Prometheus client runs in single-process mode,
+   so with `API_WORKERS>1` each scrape sees one worker. Multiprocess mode is on the roadmap.
+7. **Hybrid search p95** is 439 ms at 8-way concurrency on a shared laptop, above the 300 ms target.
+   Keyword and semantic search meet it ([PERFORMANCE.md](PERFORMANCE.md)).
+8. **Out of scope for v1**, per the requirements: SSO/SAML, billing, OCR, external connectors,
+   Kubernetes manifests.

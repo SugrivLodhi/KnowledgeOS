@@ -41,13 +41,14 @@ def check(cond: bool, msg: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://localhost:8000")
+    ap.add_argument("--base", default="http://127.0.0.1:8000")
+    ap.add_argument("--insecure", action="store_true", help="skip TLS verification (local self-signed proxy)")
     ap.add_argument("--mcp-url", default="http://mcp-utilities:8765/mcp")
     ap.add_argument("--mcp-token", default="dev-mcp-token")
     ap.add_argument("--timeout", type=float, default=120)
     a = ap.parse_args()
     run_id = uuid.uuid4().hex[:8]
-    c = httpx.Client(base_url=a.base.rstrip("/") + "/api/v1", timeout=60)
+    c = httpx.Client(base_url=a.base.rstrip("/") + "/api/v1", timeout=60, verify=not a.insecure)
 
     print("health")
     ready = c.get("/health/ready").json()

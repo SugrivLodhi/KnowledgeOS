@@ -11,9 +11,16 @@ from app.core.errors import ValidationFailedError
 
 
 def _is_private(ip: str) -> bool:
+    """True for anything that is not a globally routable unicast address.
+
+    ``is_global`` also excludes ranges ``is_private`` misses, such as CGNAT 100.64.0.0/10.
+    IPv4-mapped IPv6 addresses are checked as their IPv4 form."""
     addr = ipaddress.ip_address(ip)
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
     return any(
         [
+            not addr.is_global,
             addr.is_private,
             addr.is_loopback,
             addr.is_link_local,

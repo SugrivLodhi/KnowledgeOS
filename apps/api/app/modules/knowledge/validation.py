@@ -100,6 +100,8 @@ def validate_upload(filename: str, data: bytes) -> ValidatedFile:
                 json.loads(text)
             except json.JSONDecodeError as e:
                 raise ValidationFailedError("Invalid JSON content", code="invalid_content") from e
+            except RecursionError as e:
+                raise ValidationFailedError("JSON is nested too deeply", code="invalid_content") from e
         if data[:4] in (b"%PDF", b"PK\x03\x04"):
             raise ValidationFailedError("Binary content does not match text extension", code="invalid_content")
     return ValidatedFile(filename=clean, extension=ext, mime_type=MIME_BY_EXT[ext], data=data)

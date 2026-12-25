@@ -179,3 +179,92 @@ async def _delete_batched(session: Any, id_query: Any, model: Any) -> int:
 
 def _rowcount(result: Any) -> int:
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+@job("maintenance.recover_stalled")
+async def recover_stalled(now: str | None = None) -> dict[str, int]:
+    """Backstop for workers that died mid-job (OOM kill, node loss, deploy).
+
+    * Ingestion jobs stuck ``running`` (or ``queued`` with no progress) longer than
+      ``stale_job_seconds`` are re-dispatched; the job's claim step reclaims them and
+      gives up after ``MAX_ATTEMPTS``.
+    * Agent runs stuck ``running`` are failed with a clear error and a terminal event
+      so streaming clients stop waiting; runs stuck ``queued`` (lost message) are
+      re-dispatched.
+    * Evaluation runs stuck ``running`` longer than ``stale_eval_seconds`` are failed, not
+      restarted (a restart would mix partial results); the user starts a new run.
+    """
+    from app.core.jobs import enqueue_now
+    from app.modules.agents import events
+    from app.modules.agents.models import AgentRun, RunStatus
+    from app.modules.agents.service import JOB_EXECUTE
+    from app.modules.evals.models import EvaluationRun
+    from app.modules.ingestion.models import IngestionJob, JobStatus
+    from app.modules.ingestion.service import JOB_NAME as INGEST_JOB
+
+    s = get_settings()
+    ts = datetime.fromisoformat(now) if now else utcnow()
+    stale = ts - timedelta(seconds=s.stale_job_seconds)
+    stale_eval = ts - timedelta(seconds=s.stale_eval_seconds)
+    counts = {"ingestion_redispatched": 0, "agent_runs_failed": 0, "agent_runs_redispatched": 0, "eval_runs_failed": 0}
+    dispatch: list[tuple[str, dict[str, Any]]] = []
+    failed_runs: list[uuid.UUID] = []
+
+    async with system_session() as session:
+        jobs = (
+            await session.execute(
+                select(IngestionJob.id, IngestionJob.org_id)
+                .where(
+                    or_(
+                        (IngestionJob.status == JobStatus.running) & (IngestionJob.started_at < stale),
+                        (IngestionJob.status == JobStatus.queued) & (IngestionJob.updated_at < stale),
+                    )
+                )
+                .limit(BATCH)
+            )
+        ).all()
+        for jid, org in jobs:
+            dispatch.append((INGEST_JOB, {"job_id": str(jid), "org_id": str(org)}))
+        counts["ingestion_redispatched"] = len(jobs)
+
+        runs = (
+            await session.execute(
+                select(AgentRun)
+                .where(
+                    AgentRun.status.in_([RunStatus.running, RunStatus.queued]),
+                    AgentRun.updated_at < stale,
+                )
+                .limit(BATCH)
+            )
+        ).scalars()
+        for run in runs:
+            if run.status == RunStatus.running:
+                run.status, run.finished_at = RunStatus.failed, ts
+                run.error = "The worker executing this run stopped unexpectedly; please retry."
+                failed_runs.append(run.id)
+                counts["agent_runs_failed"] += 1
+            else:
+                run.updated_at = ts  # avoid re-dispatching again on the next sweep
+                dispatch.append(
+                    (JOB_EXECUTE, {"run_id": str(run.id), "org_id": str(run.org_id), "resume": run.state is not None})
+                )
+                counts["agent_runs_redispatched"] += 1
+
+        evals = (
+            await session.execute(
+                select(EvaluationRun).where(EvaluationRun.status == "running", EvaluationRun.started_at < stale_eval)
+            )
+        ).scalars()
+        for er in evals:
+            er.status, er.finished_at = "failed", ts
+            er.error = "The worker executing this evaluation stopped unexpectedly; start a new run."
+            counts["eval_runs_failed"] += 1
+        await session.commit()
+
+    for run_id in failed_runs:
+        await events.publish(run_id, "error", {"detail": "The worker executing this run stopped unexpectedly."})
+    for name, kwargs in dispatch:
+        enqueue_now(name, **kwargs)
+    if any(counts.values()):
+        log.warning("recovered_stalled_jobs", **counts)
+    return counts

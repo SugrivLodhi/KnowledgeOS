@@ -2,7 +2,7 @@
 
 Prices change; this table is an *estimate* and is overridable without code changes
 via the MODEL_PRICING_JSON env var, e.g.
-  MODEL_PRICING_JSON='{"gpt-5.6-luna": [1.25, 10.0], "text-embedding-3-small": [0.02, 0]}'
+  MODEL_PRICING_JSON='{"gpt-5.6-luna": [1.25, 10.0], "text-embedding-3-small": {"input": 0.02, "output": 0}}'
 Models absent from the table are recorded with cost 0 and flagged ``priced=False``.
 """
 
@@ -30,7 +30,11 @@ def pricing_table() -> dict[str, tuple[float, float]]:
     raw = os.environ.get("MODEL_PRICING_JSON")
     if raw:
         for k, v in json.loads(raw).items():
-            table[k] = (float(v[0]), float(v[1]))
+            # Accept [input, output] or {"input": .., "output": ..} (USD per 1M tokens).
+            if isinstance(v, dict):
+                table[k] = (float(v.get("input", 0)), float(v.get("output", 0)))
+            else:
+                table[k] = (float(v[0]), float(v[1]))
     return table
 
 

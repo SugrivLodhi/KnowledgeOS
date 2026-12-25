@@ -1,0 +1,37 @@
+# 0008. Scope of the OpenAI Agents SDK
+
+* Status: Accepted
+* Date: 2026-12-25
+
+## Context
+Agent mode needs a tool loop, guardrails, turn limits, human approval and MCP integration. Plain RAG
+chat and ingestion are deterministic and gain nothing from an agent loop.
+
+## Decision
+* Use `openai-agents` **only** for assistants with `mode=agent`. Ingestion and RAG chat call
+  providers directly.
+* An assistant is built into one `Agent` at run time. Its tools are `function_tool`s that wrap
+  platform services and receive a `TenantContext`, so **authorization is checked in code**.
+* Human approval uses the SDK's `needs_approval` interruptions:
+  * the `RunState` is serialized to `agent_runs.state`, with an `approval_requests` row;
+  * approving or rejecting resumes the run in a worker.
+* Steps, tool calls and usage are recorded through `RunHooks` (the `RunRecorder`) into
+  `agent_run_steps`, `usage_records` and the run's event stream.
+* Limits: `max_turns`, an overall timeout, and a heuristic input guardrail plus an output guardrail
+  against prompt leakage.
+* A `Model` adapter lets the fake provider drive the SDK in tests.
+
+## Alternatives considered
+* **A hand-written tool loop**: full control, but it reinvents approvals, state serialization and
+  MCP.
+* **LangGraph or another framework**: powerful graphs, but a heavier abstraction and less direct
+  Responses API support.
+* **A `TracingProcessor` for step capture**: it is global per process rather than per run, so
+  attributing steps to tenants is harder. We chose `RunHooks`.
+
+## Consequences
+* One agent per assistant. Specialist handoffs (for example a compare/extract specialist) are not
+  built yet; the extension point is the agent builder.
+* The guardrail is a heuristic classifier: cheap and deterministic, but less robust than a model
+  classifier. A model-based guardrail can be added through the same hook.
+* SDK upgrades need the agent tests to pass, and the version is pinned.
