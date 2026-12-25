@@ -80,6 +80,7 @@ docker-compose.prod.yml   production profile (required secrets, TLS proxy, no ex
 | [Deployment](docs/DEPLOYMENT.md) | Configuration, production profile, operations, backups, scaling |
 | [Testing strategy](docs/TESTING_STRATEGY.md) | Test layers, fakes, CI gates, how to run |
 | [Manual testing](docs/MANUAL_TESTING.md) | Step-by-step manual end-to-end checklist for every feature |
+| [Interview guide](docs/INTERVIEW.md) | How to explain the project: problem, architecture, decisions, results, Q&A |
 | [Performance](docs/PERFORMANCE.md) | Measured latency/throughput and query plans |
 | [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Phases 0–13 and what comes next |
 | [Progress](docs/PROGRESS.md) | Status per phase, verification evidence, known gaps |
