@@ -165,3 +165,71 @@ async def test_prompt_injection_content_is_enveloped(account):
     rendered = render_sources([ContextSource(1, evil)])
     assert rendered.count("<source ") == 1 and "&lt;/source" in rendered
     assert "UNTRUSTED DATA" in system_instructions("A", "be nice")
+
+
+async def test_concurrent_hybrid_equals_fusion_of_both_modes(account):
+    """The concurrent hybrid path must return exactly the RRF of the semantic and keyword lists."""
+    from app.core.config import get_settings
+
+    kb = await ingest_corpus(account)
+    lists = {}
+    for mode in ("semantic", "keyword", "hybrid"):
+        r = await account.post(
+            "/api/v1/rag/search",
+            json={
+                "query": "How many days of parental leave do primary caregivers get?",
+                "knowledge_base_ids": [kb],
+                "options": {"mode": mode, "top_k": 30, "candidate_k": 30},
+            },
+        )
+        assert r.status_code == 200, r.text
+        lists[mode] = [RetrievedChunk.model_validate(x) for x in r.json()["results"]]
+    assert lists["semantic"] and lists["keyword"]
+    expected = reciprocal_rank_fusion(
+        {"semantic": lists["semantic"], "keyword": lists["keyword"]}, get_settings().rag_rrf_k
+    )
+    assert [c.chunk_id for c in lists["hybrid"]] == [c.chunk_id for c in expected[:30]]
+
+
+async def test_hybrid_embedding_failure_cancels_keyword_branch(account, monkeypatch):
+    import asyncio
+
+    from app.core.errors import UpstreamError
+    from app.modules.rag import retrieval
+
+    kb = await ingest_corpus(account)
+
+    async def boom(*_a, **_k):
+        await asyncio.sleep(0)
+        raise UpstreamError("embedding provider down")
+
+    monkeypatch.setattr(retrieval, "embed", boom)
+    r = await account.post("/api/v1/rag/search", json={"query": "parental leave", "knowledge_base_ids": [kb]})
+    assert r.status_code == 502
+    pending = [
+        t
+        for t in asyncio.all_tasks()
+        if getattr(t.get_coro(), "__qualname__", "") == "_hybrid_lists.<locals>.keyword_branch"
+    ]
+    assert pending == []  # no orphaned keyword query left holding a connection
+    monkeypatch.undo()
+    r = await account.post("/api/v1/rag/search", json={"query": "parental leave", "knowledge_base_ids": [kb]})
+    assert r.status_code == 200 and r.json()["results"]
+
+
+async def test_custom_plans_scoped_to_the_keyword_statement(account):
+    from sqlalchemy import text
+
+    from app.core.db import tenant_session
+    from app.modules.rag.retrieval import _custom_plans, _hnsw_settings
+
+    async with tenant_session(account.org_id, account.user_id) as s:
+        await _hnsw_settings(s)
+        assert await s.scalar(text("SHOW hnsw.ef_search")) == "100"
+        async with _custom_plans(s):
+            assert await s.scalar(text("SHOW plan_cache_mode")) == "force_custom_plan"
+        assert await s.scalar(text("SHOW plan_cache_mode")) == "auto"  # restored for later statements
+        await s.execute(text("SET LOCAL plan_cache_mode = force_generic_plan"))
+        async with _custom_plans(s):
+            pass
+        assert await s.scalar(text("SHOW plan_cache_mode")) == "force_generic_plan"  # previous value, not a default

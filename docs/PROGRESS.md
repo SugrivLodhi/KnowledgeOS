@@ -8,8 +8,8 @@ in this environment is listed under *Known gaps*, not claimed.
 
 | Check | Result |
 |---|---|
-| Backend lint / format / types / import contracts | ruff clean, format clean (169 files), mypy clean (129 files), 2 contracts kept |
-| Backend tests | **178 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %** |
+| Backend lint / format / types / import contracts | ruff clean, format clean (170 files), mypy clean (129 files), 2 contracts kept |
+| Backend tests | **189 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %** |
 | Flakiness check | 7 consecutive full-suite runs green after the teardown fix. An 8th run was invalidated by an overlapping manual run, and the final gate run above was green |
 | Eval regression gate (fake provider) | passed: hit@5 1.00, MRR 0.975, citation validity 1.00, faithfulness 1.00 (thresholds 0.8 / 0.6 / 0.95) |
 | Frontend | eslint clean, tsc clean, Vitest **51 passed**, `next build` OK (inside the web image build) |
@@ -46,8 +46,10 @@ in this environment is listed under *Known gaps*, not claimed.
    before production.
 2. **CI workflow not executed on GitHub.** The repository has no remote. The workflow YAML is
    validated, and every step was run locally, but not in Actions.
-3. **Heuristic input guardrail.** The prompt-injection screen is pattern-based. A model-based
-   classifier is on the roadmap.
+3. **Model guardrail tested only with simulated verdicts.** The layered input guardrail (patterns
+   plus a fast-model classifier) is covered by 8 tests with a patched offline verdict. The real
+   classifier prompt has not been run against OpenAI, and its false-positive rate is unknown.
+   Plain chat mode is not screened.
 4. **Single agent.** Specialist handoffs (planned for compare/extract) are not built; tools cover
    the workflow ([ADR-0008](adr/0008-agents-sdk-scope.md)).
 5. **Partial pricing table.** Built-in prices cover the embedding models and the GPT-4.1 family
@@ -56,7 +58,9 @@ in this environment is listed under *Known gaps*, not claimed.
    `MODEL_PRICING_JSON`. Token counts are always recorded.
 6. **`/metrics` with multiple uvicorn workers.** The Prometheus client runs in single-process mode,
    so with `API_WORKERS>1` each scrape sees one worker. Multiprocess mode is on the roadmap.
-7. **Hybrid search p95** is 439 ms at 8-way concurrency on a shared laptop, above the 300 ms target.
-   Keyword and semantic search meet it ([PERFORMANCE.md](PERFORMANCE.md)).
+7. **Hybrid / semantic p95 under load** is about 350–400 ms at 8 concurrent clients on a shared
+   laptop, above the 300 ms target. It is met at 1 client (hybrid p50 74 ms) and by keyword search
+   under load (p95 107 ms). The remaining cost is the exact vector scan
+   ([PERFORMANCE.md](PERFORMANCE.md)).
 8. **Out of scope for v1**, per the requirements: SSO/SAML, billing, OCR, external connectors,
    Kubernetes manifests.

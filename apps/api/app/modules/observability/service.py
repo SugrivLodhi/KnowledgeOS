@@ -73,14 +73,23 @@ async def get_quota(org_id: uuid.UUID) -> OrgQuota | None:
 
 
 async def check_quota(org_id: uuid.UUID) -> None:
-    quota = await get_quota(org_id)
-    if quota is None:
+    """Runs before every model / embedding call, so it is one statement in one transaction:
+    the org's limit plus this month's usage (index ix_usage_records_org_created). No quota row
+    means unlimited, and then the usage sum is never evaluated."""
+    used_q = (
+        select(func.coalesce(func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0))
+        .where(UsageRecord.org_id == org_id, UsageRecord.created_at >= _month_start())
+        .scalar_subquery()
+    )
+    async with tenant_session(org_id) as s:
+        row = (await s.execute(select(OrgQuota.monthly_token_limit, used_q).where(OrgQuota.org_id == org_id))).first()
+    if row is None:
         return
-    used = await tokens_used_this_month(org_id)
-    if used >= quota.monthly_token_limit:
+    limit, used = int(row[0]), int(row[1] or 0)
+    if used >= limit:
         raise QuotaExceededError(
-            f"Monthly token quota exhausted ({used:,} / {quota.monthly_token_limit:,} tokens)",
-            extra={"used": used, "limit": quota.monthly_token_limit},
+            f"Monthly token quota exhausted ({used:,} / {limit:,} tokens)",
+            extra={"used": used, "limit": limit},
         )
 
 

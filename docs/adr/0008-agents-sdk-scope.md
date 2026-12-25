@@ -17,7 +17,8 @@ chat and ingestion are deterministic and gain nothing from an agent loop.
   * approving or rejecting resumes the run in a worker.
 * Steps, tool calls and usage are recorded through `RunHooks` (the `RunRecorder`) into
   `agent_run_steps`, `usage_records` and the run's event stream.
-* Limits: `max_turns`, an overall timeout, and a heuristic input guardrail plus an output guardrail
+* Limits: `max_turns`, an overall timeout, a layered input guardrail (pattern screen plus an
+  optional fast-model classifier, run before the first turn) and an output guardrail
   against prompt leakage.
 * A `Model` adapter lets the fake provider drive the SDK in tests.
 
@@ -32,6 +33,6 @@ chat and ingestion are deterministic and gain nothing from an agent loop.
 ## Consequences
 * One agent per assistant. Specialist handoffs (for example a compare/extract specialist) are not
   built yet; the extension point is the agent builder.
-* The guardrail is a heuristic classifier: cheap and deterministic, but less robust than a model
-  classifier. A model-based guardrail can be added through the same hook.
+* The model classifier adds one fast-model call before each agent run. It runs blocking, not in
+  parallel, so no tool can execute before the verdict: latency is traded for safety.
 * SDK upgrades need the agent tests to pass, and the version is pinned.

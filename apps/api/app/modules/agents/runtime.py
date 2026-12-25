@@ -542,9 +542,10 @@ async def execute_run(run_id: str, org_id: str, resume: bool = False) -> str:
         await _finish(rid, org, user_id, status=RunStatus.cancelled, error="Cancelled by user", recorder=recorder)
         await events.publish(rid, "cancelled", {"run_id": str(rid)})
         return RunStatus.cancelled.value
-    except InputGuardrailTripwireTriggered:
+    except InputGuardrailTripwireTriggered as e:
         msg = "I can't help with that request because it conflicts with platform security policy."
-        await recorder._step("guardrail", "prompt_injection_screen", status="tripped")
+        verdict = e.guardrail_result.output.output_info
+        await recorder._step("guardrail", "prompt_injection_screen", output=verdict, status="tripped")
         mid = await _finish(
             rid, org, user_id, status=RunStatus.failed, output=msg, error="input_guardrail", recorder=recorder
         )

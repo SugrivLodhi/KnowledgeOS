@@ -60,9 +60,11 @@ Documents, URLs, memory and tool output are **untrusted data**. Controls, in ord
    inside content are neutralized.
 4. **Output checks.** Citations are validated against the provided sources. The output guardrail
    blocks answers that contain policy markers (system-prompt leak).
-5. **Input guardrail.** A pattern screen for common injection and privilege-escalation phrasing.
-   This is heuristic and easy to evade by rephrasing; it reduces noise, it is not a boundary.
-   Controls 1–2 are the boundary.
+5. **Input guardrail.** A pattern screen, followed (when enabled) by a fast-model classifier with
+   structured output, completes before the agent's first turn. The classifier catches paraphrases
+   and indirect requests the patterns miss. It is still probabilistic: it raises the cost of an
+   attack, it is not a boundary. Controls 1–2 are the boundary, and fail-open on classifier errors
+   is the default (`GUARDRAIL_FAIL_CLOSED` changes it).
 6. **HTML parsing** drops `script`, `style`, `iframe`, `svg`, `form`, `nav` and `footer` content
    before chunking.
 
@@ -128,8 +130,9 @@ production profile only the TLS proxy publishes ports.
 
 ## 10. Known limitations and recommendations
 
-* The input guardrail is heuristic. Add a classifier model (for example via `generate_structured`)
-  if the threat model needs it.
+* The model classifier has been tested only with a simulated verdict (no API key in this
+  environment). Measure its false-positive rate on real traffic before tightening
+  `GUARDRAIL_BLOCK_THRESHOLD`. Plain chat mode (no tools) is not screened by it.
 * No per-tenant encryption keys and no key rotation tooling for `ENCRYPTION_KEY`.
 * No SSO/MFA in v1. Put the deployment behind an identity-aware proxy if MFA is required.
 * `/metrics` is unauthenticated by design and must stay on the internal network (it is not routed

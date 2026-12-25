@@ -27,26 +27,64 @@ CPU, so absolute numbers are pessimistic compared with a dedicated host.
 
 | Documents | Chunks | Failed | Upload (8 parallel) | End-to-end to `ready` | Throughput |
 |---|---|---|---|---|---|
-| 300 Markdown docs (~40 paragraphs each, 200-token chunks) | 6,216 | 0 | 5.3 s | 29.3 s | 10.3 docs/s |
+| 300 Markdown docs (~40 paragraphs each, 200-token chunks) | 6,216 | 0 | 5–6 s | 25–29 s | 10–12 docs/s |
 
-### API latency (300 requests per row, 8 concurrent clients, KB with 6,216 chunks)
+### API latency (KB with 6,216 chunks)
 
-| Endpoint | p50 | p95 | p99 | Errors | Throughput |
-|---|---|---|---|---|---|
-| `GET /auth/me` (auth + tenant baseline) | 32.6 ms | 44.3 ms | 53.1 ms | 0 | 235 req/s |
-| `POST /rag/search` keyword, k=8 | 159 ms | 195 ms | 238 ms | 0 | 50 req/s |
-| `POST /rag/search` semantic, k=8 | 133 ms | 243 ms | 327 ms | 0 | 55 req/s |
-| `POST /rag/search` hybrid (RRF), k=8 | 269 ms | 439 ms | 642 ms | 0 | 28 req/s |
-| Chat time-to-first-token (sequential) | 165 ms | 182 ms | 191 ms | 0 | — |
-| Chat full turn incl. persistence (sequential) | 183 ms | 214 ms | 218 ms | 0 | — |
+Hybrid-search optimisation (2026-12-25). Three causes were found and fixed:
+
+1. **Generic-plan regression on the keyword query.** asyncpg prepares statements, and after five
+   executions Postgres may switch to a cached *generic* plan that ignores parameter values. For the
+   keyword query that plan was 4× slower: 68 ms vs 16 ms from Python, because it cannot see how
+   many chunks the tsquery matches. `plan_cache_mode = force_custom_plan` is now set around that
+   statement only, and the previous value is restored afterwards. Measured at 8 concurrent
+   in-process clients, the same setting made the **vector** query 4× *slower* (210 ms vs 52 ms
+   p50), which is why it is not applied there. The HNSW index was not used under either mode.
+2. **`ts_rank_cd` over the whole match set.** A broad OR-query of common terms matches about 95 % of
+   a KB, and every matching row is ranked before the top-N sort. `ts_rank` does the same in 11 ms
+   instead of 43 ms. Eval metrics are identical (hit@5 1.00, MRR 0.975 under both).
+   `RAG_KEYWORD_RANK=ts_rank_cd` restores proximity ranking.
+3. **Sequential branches.** Keyword search now runs on its own tenant-scoped connection,
+   concurrently with query embedding and semantic search. Latency becomes max() instead of sum();
+   with a remote embedding API, the keyword query is hidden entirely.
+
+The per-request quota check is also one statement in one transaction now, instead of two
+sessions. It runs before every model and embedding call.
+
+**In-process, sequential** (same process and corpus, 40 requests, `retrieve()` only):
+
+| Mode | Before | After |
+|---|---|---|
+| hybrid | 178 ms | 81 ms |
+| keyword | 117 ms | 33 ms |
+| semantic | 77 ms | 80 ms (unchanged) |
+
+**API, `scripts/perf.py`.** "Before" is the previous release. Host background load varied by up to
+about 2× between runs on this laptop (the `/auth/me` baseline ranged from 139 to 294 req/s), so
+treat single-run differences of less than about 30 % as noise.
+
+| Endpoint | Before, 8 clients (p50 / p95) | After, 8 clients (p50 / p95) | After, 1 client (p50 / p95) |
+|---|---|---|---|
+| `GET /auth/me` (baseline) | 27 / 35 ms, 288 req/s | 32 / 48 ms, 238 req/s | 7 / 11 ms |
+| `POST /rag/search` keyword | 151 / 193 ms, 52 req/s | **90 / 107 ms, 87 req/s** | 34 / 45 ms |
+| `POST /rag/search` semantic | 130 / 220 ms | 152 / 346 ms | 66 / 81 ms |
+| `POST /rag/search` hybrid | 247 / 380 ms | 229 / 401 ms | 74 / 239 ms |
+| Chat time-to-first-token (sequential) | 159 / 176 ms | **89 / 102 ms** | — |
+| Chat full turn (sequential) | 176 / 201 ms | **109 / 125 ms** | — |
 
 Against the target of **p95 < 300 ms excluding model time**:
 
-* Baseline, keyword and semantic search meet it under 8-way concurrency on a shared laptop.
-* Hybrid search runs both searches in sequence on one connection, so its p95 (439 ms) is above
-  target at this concurrency. Sequentially it stays below target.
-* With a real model, time-to-first-token adds the provider's first-token latency to the ~165 ms of
-  retrieval, prompt assembly and persistence.
+* Keyword search, chat and interactive (single-client) hybrid search meet it.
+* **Hybrid and semantic search under 8-way concurrency do not.** Interleaved A/B runs (old and new
+  code alternating in one process) show keyword p95 falling by more than half, but no reliable p95
+  change for hybrid at saturation. Running the branches concurrently cuts latency only when there
+  is spare capacity; it does not reduce Postgres's total work. That work is dominated by the
+  exact vector scan, which reads all ~6,200 TOASTed 6 KB embeddings (about 40k buffer hits) per
+  query.
+* Next options, not yet done: steer filtered vector queries onto the HNSW index (an approximate
+  search, so recall has to be checked against the eval gate), `halfvec` storage to halve the bytes
+  read, and more API workers / CPU. See the roadmap.
+* With a real model, time-to-first-token adds the provider's first-token latency.
 
 ### Query plans (6,216 chunks in one KB)
 
@@ -71,13 +109,13 @@ vocabularies), the GIN index is used.
 
 1. RLS predicates appear as index conditions (`org_id = app_current_org()`). Isolation costs no
    extra scan.
-2. For per-KB corpora of this size, exact search is both faster to plan and perfectly accurate.
-   HNSW (`ef_search = 100`, `iterative_scan = relaxed_order`) takes over when a KB grows large
-   enough that scanning its rows costs more than an index walk. Re-run `perf.py` with your
-   corpus size to confirm the switch-over before relying on it.
-3. Most of the HTTP time beyond SQL is query embedding, Python result shaping, the retrieval log
-   insert, quota checks and JSON. Hybrid search could run its two queries on separate connections
-   concurrently if lower latency is needed.
+2. For per-KB corpora of this size the planner picks exact search, which is perfectly accurate
+   and about 40 ms when run alone. Under concurrency it is the main cost, because every query reads
+   every embedding in the KB. HNSW (`ef_search = 100`, `iterative_scan = relaxed_order`) is only
+   chosen once a KB is much larger. Re-run `perf.py` with your corpus size before relying on it.
+3. Beyond SQL, each search request spends time on query embedding, the KB-role lookup, the quota
+   check (now one statement), the usage insert, the retrieval-log insert and JSON. Under 8-way
+   load these together cost about as much as the vector query itself.
 
 ## Reproducing and extending
 

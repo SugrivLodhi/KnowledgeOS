@@ -143,10 +143,22 @@ process, so long tool chains survive client disconnects.
 * **MCP tools.** Each enabled MCP server becomes an `MCPServerStreamableHttp` with a **static
   `tool_filter` allowlist**: only tools that are enabled *and* assigned to this assistant.
   Credentials are decrypted just in time.
-* **Guardrails.** The input guardrail is a pattern screen for known prompt-injection and privilege
-  phrasing (latest user turn). The output guardrail trips if the answer contains platform-policy
-  markers (system prompt leak). A trip ends the run with a `guardrail` event and a safe message.
-  This is a heuristic first line, not a classifier; see [SECURITY.md](SECURITY.md#prompt-injection).
+* **Guardrails.** The input guardrail screens the latest user turn in two layers, and runs
+  *before* the agent starts (`run_in_parallel=False`), so a blocked request never reaches a model
+  turn or a tool:
+  1. a pattern screen for known injection and privilege phrasing (free; a hit blocks at once);
+  2. a **model classifier** (`MODEL_GUARDRAIL`, default the fast model) with structured output
+     `{category, confidence, reason}`, with categories `safe`, `prompt_injection`, `jailbreak`,
+     `data_exfiltration` and `privilege_escalation`. The message is wrapped in a `<user_message>`
+     data envelope, with closing-tag spoofing neutralised. A non-`safe` verdict at or above
+     `GUARDRAIL_BLOCK_THRESHOLD` (0.7) blocks.
+
+  `GUARDRAIL_MODE=auto` enables the classifier only with a real provider. Classifier failures
+  (outage, quota) allow the request by default, because the pattern screen has already passed, and
+  log a warning. `GUARDRAIL_FAIL_CLOSED=true` blocks instead. Classifier calls are metered as
+  operation `guardrail`, and the verdict is stored on the run's `guardrail` step. The output
+  guardrail trips if the answer contains platform-policy markers (system prompt leak). A trip ends
+  the run with a safe message. See [SECURITY.md](SECURITY.md#prompt-injection).
 * **Limits.** `max_turns` (assistant setting, ≤ 25), wall-clock `timeout_seconds` (≤ 600) via
   `asyncio.wait_for`, per-tool timeout 60 s, provider retries in the OpenAI client.
 * **Human approval.** Tools flagged `needs_approval` (per assistant, or always for non-GET HTTP

@@ -8,9 +8,12 @@ The LLM never participates in deciding what may be retrieved.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import re
 import time
 import uuid
+from collections.abc import AsyncIterator
 from typing import Any
 
 from sqlalchemy import Float, Select, cast, func, literal, select, text
@@ -18,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.context import TenantCtx
+from app.core.db import tenant_session
 from app.core.types import WorkspaceRole
 from app.modules.knowledge.access import readable_kb_roles, visibility_for_kbs
 from app.modules.knowledge.models import Document, DocumentChunk
@@ -89,12 +93,38 @@ def _row_to_chunk(row: Any, score: float, kind: str) -> RetrievedChunk:
     )
 
 
+async def _hnsw_settings(session: AsyncSession) -> None:
+    """Better recall for filtered HNSW scans (pgvector >= 0.8 iterative scans; a harmless placeholder
+    setting on older versions). Both settings in one round trip, transaction-local."""
+    await session.execute(
+        text(
+            "SELECT set_config('hnsw.ef_search', '100', true), set_config('hnsw.iterative_scan', 'relaxed_order', true)"
+        )
+    )
+
+
+@contextlib.asynccontextmanager
+async def _custom_plans(session: AsyncSession) -> AsyncIterator[None]:
+    """Force a custom plan for the statement(s) inside, then restore the previous mode.
+
+    asyncpg prepares statements, and after five executions Postgres may switch to a cached generic
+    plan that ignores parameter values. For the keyword query that generic plan was measured 4x
+    slower (68 ms vs 16 ms on 6k chunks) because the match rate of the tsquery is unknown to it.
+    The vector query shows the opposite under concurrency (custom 210 ms vs generic 52 ms p50 at 8
+    clients), so this is scoped to the keyword statement only (see docs/PERFORMANCE.md).
+    """
+    prev = await session.scalar(text("SELECT current_setting('plan_cache_mode')"))
+    await session.execute(text("SELECT set_config('plan_cache_mode', 'force_custom_plan', true)"))
+    try:
+        yield
+    finally:
+        await session.execute(text("SELECT set_config('plan_cache_mode', :v, true)"), {"v": prev})
+
+
 async def semantic_search(
     session: AsyncSession, base: Select[Any], query_vec: list[float], limit: int, min_score: float | None
 ) -> list[RetrievedChunk]:
-    # Improve recall of filtered HNSW scans (pgvector >= 0.8 iterative scans; ignored if unsupported).
-    await session.execute(text("SET LOCAL hnsw.ef_search = 100"))
-    await session.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    await _hnsw_settings(session)
     distance = DocumentChunk.embedding.cosine_distance(query_vec)
     stmt = (
         base.add_columns((literal(1.0) - distance).label("score"))
@@ -114,14 +144,18 @@ async def keyword_search(session: AsyncSession, base: Select[Any], query: str, l
     if not q_text:
         return []
     tsq = func.to_tsquery("english", q_text)
-    rank = cast(func.ts_rank_cd(DocumentChunk.content_tsv, tsq, 32), Float)
+    # ts_rank is ~4x cheaper than ts_rank_cd when a broad OR-query matches most of a KB, because
+    # every matching row is ranked before the top-N sort (see docs/PERFORMANCE.md).
+    rank_fn = func.ts_rank if get_settings().rag_keyword_rank == "ts_rank" else func.ts_rank_cd
+    rank = cast(rank_fn(DocumentChunk.content_tsv, tsq, 32), Float)
     stmt = (
         base.add_columns(rank.label("score"))
         .where(DocumentChunk.content_tsv.op("@@")(tsq))
         .order_by(rank.desc())
         .limit(limit)
     )
-    rows = (await session.execute(stmt)).all()
+    async with _custom_plans(session):
+        rows = (await session.execute(stmt)).all()
     return [_row_to_chunk(r, float(r.score), "keyword") for r in rows]
 
 
@@ -142,6 +176,39 @@ def reciprocal_rank_fusion(lists: dict[str, list[RetrievedChunk]], k: int) -> li
         out.append(chunk)
     out.sort(key=lambda c: -c.score)
     return out
+
+
+async def _hybrid_lists(
+    session: AsyncSession,
+    ctx: TenantCtx,
+    uctx: UsageCtx,
+    base: Select[Any],
+    search_q: str,
+    opts: RetrievalOptions,
+) -> dict[str, list[RetrievedChunk]]:
+    """Run the keyword branch concurrently with (query embedding -> semantic search).
+
+    The branches are independent, so latency is max() rather than sum(); with a remote embedding
+    API the keyword query is hidden entirely behind the embedding call. The keyword branch uses
+    its own connection under the same tenant RLS context (one AsyncSession cannot run two
+    statements at once); both read only committed data.
+    """
+
+    async def keyword_branch() -> list[RetrievedChunk]:
+        async with tenant_session(ctx.org_id, ctx.user_id) as ks:
+            return await keyword_search(ks, base, search_q, opts.candidate_k)
+
+    kw_task = asyncio.create_task(keyword_branch())
+    try:
+        [qvec] = await embed(uctx, [search_q], operation="query_embedding")
+        semantic = await semantic_search(session, base, qvec, opts.candidate_k, opts.min_score)
+    except BaseException:
+        kw_task.cancel()
+        with contextlib.suppress(BaseException):
+            await kw_task
+        raise
+    # Insertion order (semantic, keyword) keeps RRF tie-breaking identical to the sequential version.
+    return {"semantic": semantic, "keyword": await kw_task}
 
 
 async def retrieve(
@@ -168,15 +235,14 @@ async def retrieve(
     if kb_roles:
         base = _base(kb_roles, ctx.user_id, flt)
         lists: dict[str, list[RetrievedChunk]] = {}
-        if opts.mode in ("semantic", "hybrid"):
-            [qvec] = await embed(uctx, [search_q], operation="query_embedding")
-            lists["semantic"] = await semantic_search(session, base, qvec, opts.candidate_k, opts.min_score)
-        if opts.mode in ("keyword", "hybrid"):
-            lists["keyword"] = await keyword_search(session, base, search_q, opts.candidate_k)
         if opts.mode == "hybrid":
+            lists = await _hybrid_lists(session, ctx, uctx, base, search_q, opts)
             results = reciprocal_rank_fusion(lists, get_settings().rag_rrf_k)
+        elif opts.mode == "semantic":
+            [qvec] = await embed(uctx, [search_q], operation="query_embedding")
+            results = await semantic_search(session, base, qvec, opts.candidate_k, opts.min_score)
         else:
-            results = next(iter(lists.values()), [])
+            results = await keyword_search(session, base, search_q, opts.candidate_k)
         if opts.rerank and results:
             results = await get_reranker(True).rerank(uctx, search_q, results[: opts.candidate_k])
         results = results[: opts.top_k]

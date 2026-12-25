@@ -33,16 +33,20 @@ Ordered by expected value:
 
 1. **Live model validation.** Run `tests/live` and the eval gate with a real key. Tune the
    chunking and rerank defaults with real embeddings.
-2. **Model-based guardrail.** Replace or augment the heuristic injection classifier with a fast-model
-   classifier behind the same hook.
-3. **Agent handoffs.** Add a specialist compare/extract agent where single-agent tool use is not
+2. **Hybrid search under load.** Hybrid p95 is still above 300 ms at 8 concurrent clients on a laptop.
+   The dominant cost is the exact vector scan, which reads every embedding in the KB. Evaluate
+   steering filtered queries onto the HNSW index (recall measured by the eval gate), `halfvec`
+   storage to halve the bytes read, and more API workers (see [PERFORMANCE.md](PERFORMANCE.md)).
+3. **Guardrail tuning.** The model classifier is built. Measure its false-positive rate with real
+   traffic, and consider screening plain chat mode as well.
+4. **Agent handoffs.** Add a specialist compare/extract agent where single-agent tool use is not
    enough.
-4. **SSO (OIDC/SAML)** issuing the same access and refresh tokens.
-5. **Connectors.** Google Drive, Confluence and SharePoint behind the source abstraction, with
+5. **SSO (OIDC/SAML)** issuing the same access and refresh tokens.
+6. **Connectors.** Google Drive, Confluence and SharePoint behind the source abstraction, with
    scheduled sync.
-6. **OCR** for scanned PDFs through the parser registry.
-7. **Multi-process metrics.** Prometheus multiprocess mode, so `/metrics` aggregates across uvicorn
+7. **OCR** for scanned PDFs through the parser registry.
+8. **Multi-process metrics.** Prometheus multiprocess mode, so `/metrics` aggregates across uvicorn
    workers.
-8. **Scale-out.** Read replicas for analytics, partitioned `usage_records` and `audit_logs`, and
+9. **Scale-out.** Read replicas for analytics, partitioned `usage_records` and `audit_logs`, and
    per-queue worker autoscaling.
-9. **Kubernetes manifests / Helm chart** to replace the single-host Compose production profile.
+10. **Kubernetes manifests / Helm chart** to replace the single-host Compose production profile.

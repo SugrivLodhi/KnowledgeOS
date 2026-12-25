@@ -90,9 +90,20 @@ class Settings(BaseSettings):
     rag_max_chunks_per_document: int = 4
     rag_rrf_k: int = 60
 
+    # Keyword ranking: ts_rank (frequency, ~4x cheaper on broad matches) or ts_rank_cd (cover density).
+    rag_keyword_rank: Literal["ts_rank", "ts_rank_cd"] = "ts_rank"
+
     # Agents
     agent_max_turns: int = 10
     agent_timeout_seconds: float = 180.0
+
+    # Agent input guardrail. The pattern screen always runs first; the model classifier then
+    # screens what passes. auto => model classifier only when a real provider is configured.
+    guardrail_mode: Literal["auto", "heuristic", "model"] = "auto"
+    model_guardrail: str = ""  # empty = model_fast
+    guardrail_block_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
+    guardrail_fail_closed: bool = False  # block when the classifier call fails (default: allow, log)
+    guardrail_max_input_chars: int = 8000
 
     # Conversation context
     history_token_budget: int = 3000
@@ -128,6 +139,12 @@ class Settings(BaseSettings):
         if self.ai_provider == "auto":
             return "openai" if self.openai_api_key else "fake"
         return self.ai_provider
+
+    @property
+    def guardrail_model_enabled(self) -> bool:
+        if self.guardrail_mode == "auto":
+            return self.resolved_ai_provider == "openai"
+        return self.guardrail_mode == "model"
 
     @property
     def max_upload_bytes(self) -> int:
