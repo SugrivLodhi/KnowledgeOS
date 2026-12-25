@@ -1,0 +1,119 @@
+name: knowledgeos
+
+x-api-env: &api-env
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+asyncpg://knowledgeos_app:knowledgeos_app@postgres:5432/knowledgeos
+  ADMIN_DATABASE_URL: postgresql+asyncpg://knowledgeos:knowledgeos@postgres:5432/knowledgeos
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT_URL: http://s3:8333
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-knowledgeos}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-knowledgeos-secret}
+  S3_BUCKET: ${S3_BUCKET:-knowledgeos}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me-0123456789}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+  AI_PROVIDER: ${AI_PROVIDER:-auto}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-mcp-utilities}
+  LOG_JSON: "true"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: knowledgeos
+      POSTGRES_PASSWORD: knowledgeos
+      POSTGRES_DB: knowledgeos
+    ports: ["127.0.0.1:5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knowledgeos -d knowledgeos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    # S3-compatible object storage (SeaweedFS). Any S3 endpoint works via S3_ENDPOINT_URL.
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=1024"]
+    ports: ["127.0.0.1:8333:8333"]
+    volumes:
+      - s3data:/data
+      - ./infra/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    environment: *api-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    environment: *api-env
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      s3: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health/live').status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    environment: *api-env
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=2", "-Q", "default,ingestion,agents,evals"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      s3: { condition: service_healthy }
+
+  beat:
+    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    environment: *api-env
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  mcp-utilities:
+    build: { context: ./apps/mcp-utilities, dockerfile: Dockerfile }
+    environment:
+      MCP_AUTH_TOKEN: ${MCP_UTILITIES_TOKEN:-dev-mcp-token}
+    ports: ["127.0.0.1:8765:8765"]
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: ../../infra/docker/web.Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:8000
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  s3data:

@@ -1,0 +1,101 @@
+[project]
+name = "knowledgeos-api"
+version = "0.1.0"
+description = "KnowledgeOS API - multi-tenant AI knowledge & agent platform"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "beautifulsoup4>=4.15.0",
+    "boto3>=1.45.8",
+    "celery>=5.7.0",
+    "cryptography>=51.0.1",
+    "email-validator>=2.4.0",
+    "fastapi>=0.168.4",
+    "filetype>=1.2.0",
+    "httpx>=0.29.0",
+    "jsonschema>=4.26.0",
+    "markdown-it-py>=4.4.0",
+    "mcp>=2.4.1",
+    "openai>=3.76.1",
+    "openai-agents>=0.30.0",
+    "pgvector>=0.5.1",
+    "prometheus-client>=0.27.0",
+    "pwdlib[argon2]>=0.4.2",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "pypdf>=7.4.2",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.37",
+    "redis>=8.2.1",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "sse-starlette>=4.0.1",
+    "structlog>=26.1.0",
+    "tiktoken>=0.14.0",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "asgi-lifespan>=2.1.0",
+    "import-linter>=2.18",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "reportlab>=5.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+markers = [
+  "openai: makes real OpenAI API calls (requires OPENAI_API_KEY; excluded by default)",
+]
+addopts = "-m 'not openai' -p no:cacheprovider"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/worker/celery_app.py"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+ignore = ["UP042", "UP046", "UP047", "S101", "B008", "RUF012", "S105", "S106", "E501", "RUF001", "RUF002", "RUF003", "B904", "S311", "ASYNC109"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ASYNC"]
+"alembic/**" = ["S608"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = false
+check_untyped_defs = true
+exclude = ["alembic/", "tests/"]
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Core does not depend on domain modules"
+type = "forbidden"
+source_modules = ["app.core"]
+forbidden_modules = ["app.modules", "app.providers.openai"]
+ignore_imports = ["app.core.middleware -> app.modules.observability.metrics"]
+
+[[tool.importlinter.contracts]]
+name = "OpenAI SDK only used by provider adapters and agent runtime"
+type = "forbidden"
+source_modules = ["app.modules.auth", "app.modules.orgs", "app.modules.workspaces", "app.modules.knowledge", "app.modules.ingestion", "app.modules.rag", "app.modules.assistants", "app.modules.chat", "app.modules.memory", "app.modules.evals", "app.modules.admin"]
+forbidden_modules = ["openai"]

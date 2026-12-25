@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "knowledgeos",
+      "credentials": [{ "accessKey": "knowledgeos", "secretKey": "knowledgeos-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
