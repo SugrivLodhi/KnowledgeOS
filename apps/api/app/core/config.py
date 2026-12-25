@@ -94,7 +94,9 @@ class Settings(BaseSettings):
 
     # Conversation context
     history_token_budget: int = 3000
-    summary_trigger_messages: int = 20
+    summary_trigger_messages: int = 10  # unsummarized messages outside the window before summarizing
+    memory_min_score: float = 0.2
+    memory_recall_k: int = 5
 
     # MCP / outbound HTTP (SSRF guard)
     mcp_allowed_hosts: CsvList = []  # hosts allowed even if private (e.g. docker service names)

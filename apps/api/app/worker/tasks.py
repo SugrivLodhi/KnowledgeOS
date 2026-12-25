@@ -29,3 +29,6 @@ def _make_task(name: str, *, autoretry: tuple[type[BaseException], ...] = (), ma
 
 
 process_version = _make_task("ingestion.process_version", autoretry=(TransientIngestionError,))
+
+execute_run = _make_task("agents.execute_run", max_retries=0)
+summarize_conversation = _make_task("chat.summarize_conversation", max_retries=2)
