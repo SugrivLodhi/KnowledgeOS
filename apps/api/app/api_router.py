@@ -6,6 +6,7 @@ from app.modules.agents.router import router as agents_router
 from app.modules.assistants.router import router as assistants_router
 from app.modules.auth.router import router as auth_router
 from app.modules.chat.router import router as chat_router
+from app.modules.evals.router import router as evals_router
 from app.modules.knowledge.router import router as knowledge_router
 from app.modules.mcp.router import router as mcp_router
 from app.modules.memory.router import router as memory_router
@@ -29,5 +30,6 @@ for r in (
     tools_router,
     mcp_router,
     memory_router,
+    evals_router,
 ):
     api_router.include_router(r)

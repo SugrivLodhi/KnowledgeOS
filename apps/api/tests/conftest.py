@@ -13,12 +13,12 @@ os.environ.update(
     {
         "ENVIRONMENT": "test",
         "DATABASE_URL": os.environ.get(
-            "TEST_DATABASE_URL", "postgresql+asyncpg://knowledgeos_app:knowledgeos_app@localhost:5433/knowledgeos_test"
+            "TEST_DATABASE_URL", "postgresql+asyncpg://knowledgeos_app:knowledgeos_app@127.0.0.1:5433/knowledgeos_test"
         ),
         "ADMIN_DATABASE_URL": os.environ.get(
-            "TEST_ADMIN_DATABASE_URL", "postgresql+asyncpg://knowledgeos:knowledgeos@localhost:5433/knowledgeos_test"
+            "TEST_ADMIN_DATABASE_URL", "postgresql+asyncpg://knowledgeos:knowledgeos@127.0.0.1:5433/knowledgeos_test"
         ),
-        "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://localhost:6380/15"),
+        "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6380/15"),
         "S3_BUCKET": "knowledgeos-test",
         "AI_PROVIDER": "fake",
         "OPENAI_API_KEY": "",

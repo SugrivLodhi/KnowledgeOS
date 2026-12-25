@@ -27,17 +27,17 @@ class Settings(BaseSettings):
 
     # --- databases -----------------------------------------------------------
     # Runtime role: non-owner, RLS enforced.
-    database_url: str = "postgresql+asyncpg://knowledgeos_app:knowledgeos_app@localhost:5433/knowledgeos"
+    database_url: str = "postgresql+asyncpg://knowledgeos_app:knowledgeos_app@127.0.0.1:5433/knowledgeos"
     # Owner role: migrations and system maintenance jobs (retention purge, invitation lookup).
-    admin_database_url: str = "postgresql+asyncpg://knowledgeos:knowledgeos@localhost:5433/knowledgeos"
+    admin_database_url: str = "postgresql+asyncpg://knowledgeos:knowledgeos@127.0.0.1:5433/knowledgeos"
     db_pool_size: int = 10
     db_max_overflow: int = 10
     db_statement_timeout_ms: int = 30_000
 
-    redis_url: str = "redis://localhost:6380/0"
+    redis_url: str = "redis://127.0.0.1:6380/0"
 
     # --- object storage ------------------------------------------------------
-    s3_endpoint_url: str | None = "http://localhost:8333"
+    s3_endpoint_url: str | None = "http://127.0.0.1:8333"
     s3_access_key: str = "knowledgeos"
     s3_secret_key: str = "knowledgeos-secret"
     s3_bucket: str = "knowledgeos"
@@ -76,6 +76,8 @@ class Settings(BaseSettings):
 
     model_chat_default: str = "gpt-5.6-luna"
     model_fast: str = "gpt-5.4-mini"
+    # LLM-as-judge model for evaluations; empty = model_chat_default.
+    model_eval_judge: str = ""
     model_embedding: str = "text-embedding-3-small"
     embedding_dimensions: int = 1536
     allowed_chat_models: CsvList = ["gpt-5.6-luna", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini", "gpt-4.1"]

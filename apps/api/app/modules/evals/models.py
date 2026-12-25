@@ -34,6 +34,10 @@ class EvaluationCase(UUIDPkMixin, TimestampMixin, Base):
     expected_answer: Mapped[str | None] = mapped_column(Text)
     # Document titles (or ids) that a correct retrieval must include.
     expected_sources: Mapped[list[str]] = mapped_column(ARRAY(String(500)), default=list, nullable=False)
+    # Tool names an agent-mode run must call for the case to count as an agent success.
+    expected_tools: Mapped[list[str]] = mapped_column(
+        ARRAY(String(100)), default=list, server_default="{}", nullable=False
+    )
 
 
 class EvaluationRun(UUIDPkMixin, TimestampMixin, Base):

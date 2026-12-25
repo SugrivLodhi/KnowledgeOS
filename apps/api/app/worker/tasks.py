@@ -9,6 +9,7 @@ from typing import Any
 import app.modules.admin.maintenance
 import app.modules.agents.service
 import app.modules.chat.context
+import app.modules.evals.service
 import app.modules.ingestion.service  # noqa: F401
 from app.core.jobs import JOB_HANDLERS
 from app.modules.ingestion.service import TransientIngestionError
@@ -38,3 +39,4 @@ execute_run = _make_task("agents.execute_run", max_retries=0)
 summarize_conversation = _make_task("chat.summarize_conversation", max_retries=2)
 retention_purge = _make_task("maintenance.retention_purge", max_retries=1)
 purge_soft_deleted = _make_task("maintenance.purge_soft_deleted", max_retries=1)
+run_evaluation = _make_task("evals.run", max_retries=0)
