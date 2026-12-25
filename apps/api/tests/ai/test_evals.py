@@ -92,9 +92,8 @@ async def test_rag_eval_run_produces_metrics(account):
 
     # eval LLM calls are metered like any other usage
     usage = await account.get("/api/v1/usage/summary")
-    if usage.status_code == 200:
-        ops = {row["operation"] for row in usage.json()["by_operation"]}
-        assert {"eval_answer", "eval_judge"} <= ops
+    ops = {row["key"] for row in usage.json()["by_operation"]}
+    assert {"eval_answer", "eval_judge"} <= ops
 
     # a retrieval-only keyword run with an impossible threshold fails the gate, and compare shows deltas
     strict = await _run(

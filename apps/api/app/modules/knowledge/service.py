@@ -13,7 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.context import TenantCtx
 from app.core.db import utcnow
-from app.core.errors import ConflictError, NotFoundError, PayloadTooLargeError, UpstreamError, ValidationFailedError
+from app.core.errors import (
+    ConflictError,
+    NotFoundError,
+    PayloadTooLargeError,
+    QuotaExceededError,
+    UpstreamError,
+    ValidationFailedError,
+)
 from app.core.pagination import build_page, paginate_query
 from app.core.permissions import WsPerm
 from app.core.ssrf import validate_outbound_url
@@ -40,6 +47,7 @@ from app.modules.knowledge.schemas import (
     PermissionGrant,
 )
 from app.modules.knowledge.validation import ValidatedFile, validate_upload
+from app.modules.orgs.models import OrgQuota
 from app.modules.workspaces.access import require_workspace
 
 
@@ -119,6 +127,24 @@ async def restore_kb(session: AsyncSession, ctx: TenantCtx, kb_id: uuid.UUID) ->
 
 
 # --------------------------------------------------------------------------- documents
+async def _check_storage_quota(session: AsyncSession, ctx: TenantCtx, incoming: int) -> None:
+    quota = await session.get(OrgQuota, ctx.org_id)
+    if quota is None or quota.max_storage_mb is None:
+        return
+    used = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(DocumentVersion.size_bytes), 0)).where(DocumentVersion.org_id == ctx.org_id)
+        )
+        or 0
+    )
+    limit = quota.max_storage_mb * 1_048_576
+    if used + incoming > limit:
+        raise QuotaExceededError(
+            f"Storage quota exceeded ({(used + incoming) / 1_048_576:.1f} MB of {quota.max_storage_mb} MB)",
+            extra={"used_bytes": used, "limit_bytes": limit},
+        )
+
+
 def _storage_key(org_id: uuid.UUID, kb_id: uuid.UUID, doc_id: uuid.UUID, version_id: uuid.UUID, filename: str) -> str:
     return f"{org_id}/{kb_id}/{doc_id}/{version_id}/{filename}"
 
@@ -211,6 +237,7 @@ async def upload_document(
     Identical content (sha256) already current in the KB => 409 duplicate."""
     kb, _ = await require_kb(session, ctx, kb_id, WsPerm.KB_WRITE)
     f = validate_upload(filename, data)
+    await _check_storage_quota(session, ctx, len(f.data))
     sha = hashlib.sha256(f.data).hexdigest()
 
     dup = (

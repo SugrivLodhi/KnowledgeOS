@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.modules.admin.router import router as admin_router
 from app.modules.agents.router import router as agents_router
 from app.modules.assistants.router import router as assistants_router
 from app.modules.auth.router import router as auth_router
@@ -31,5 +32,6 @@ for r in (
     mcp_router,
     memory_router,
     evals_router,
+    admin_router,
 ):
     api_router.include_router(r)
