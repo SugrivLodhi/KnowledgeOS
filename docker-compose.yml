@@ -59,14 +59,16 @@ services:
       retries: 30
 
   migrate:
-    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    image: knowledgeos-api:${IMAGE_TAG:-local}
+    build: { context: ./apps/api, dockerfile: Dockerfile }
     environment: *api-env
     command: ["alembic", "upgrade", "head"]
     depends_on:
       postgres: { condition: service_healthy }
 
   api:
-    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    image: knowledgeos-api:${IMAGE_TAG:-local}
+    pull_policy: never
     environment: *api-env
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
     ports: ["127.0.0.1:8000:8000"]
@@ -81,7 +83,8 @@ services:
       retries: 12
 
   worker:
-    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    image: knowledgeos-api:${IMAGE_TAG:-local}
+    pull_policy: never
     environment: *api-env
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=2", "-Q", "default,ingestion,agents,evals"]
     depends_on:
@@ -90,7 +93,8 @@ services:
       s3: { condition: service_healthy }
 
   beat:
-    build: { context: ./apps/api, dockerfile: ../../infra/docker/api.Dockerfile }
+    image: knowledgeos-api:${IMAGE_TAG:-local}
+    pull_policy: never
     environment: *api-env
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     depends_on:
@@ -105,7 +109,7 @@ services:
   web:
     build:
       context: ./apps/web
-      dockerfile: ../../infra/docker/web.Dockerfile
+      dockerfile: Dockerfile
       args:
         API_INTERNAL_URL: http://api:8000
     environment:

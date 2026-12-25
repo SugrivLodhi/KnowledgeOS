@@ -16,3 +16,24 @@ def test_effective_workspace_role():
     assert ws_has(WorkspaceRole.editor, WsPerm.KB_WRITE)
     assert not ws_has(WorkspaceRole.viewer, WsPerm.KB_WRITE)
     assert not ws_has(None, WsPerm.READ)
+
+
+def test_production_settings_refuse_dev_defaults():
+    import pytest
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        Settings(environment="production", _env_file=None)
+    ok = Settings(
+        _env_file=None,
+        environment="production",
+        jwt_secret="x" * 48,
+        encryption_key="k" * 44,
+        cookie_secure=True,
+        s3_secret_key="prod-secret",
+        database_url="postgresql+asyncpg://app:strong@db:5432/kos",
+        cors_origins=["https://kos.example.com"],
+    )
+    assert ok.is_production

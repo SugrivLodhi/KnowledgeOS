@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 CsvList = Annotated[list[str], NoDecode]
@@ -128,6 +128,26 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @model_validator(mode="after")
+    def _production_safety(self) -> Settings:
+        """Refuse to start in production with development defaults."""
+        if self.environment != "production":
+            return self
+        problems = []
+        if self.jwt_secret.startswith("dev-only"):
+            problems.append("JWT_SECRET must be set to a strong random value")
+        if not self.encryption_key:
+            problems.append("ENCRYPTION_KEY (Fernet key) must be set")
+        if not self.cookie_secure:
+            problems.append("COOKIE_SECURE must be true (HTTPS)")
+        if self.s3_secret_key == "knowledgeos-secret" or "knowledgeos_app:knowledgeos_app@" in self.database_url:
+            problems.append("default database / object storage credentials must be replaced")
+        if any(o.startswith("http://") and "localhost" not in o for o in self.cors_origins):
+            problems.append("CORS_ORIGINS must use https")
+        if problems:
+            raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+        return self
 
 
 @lru_cache
