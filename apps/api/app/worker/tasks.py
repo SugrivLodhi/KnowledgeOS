@@ -5,7 +5,11 @@ from __future__ import annotations
 
 from typing import Any
 
-import app.modules.ingestion.service  # noqa: F401  (registers jobs)
+# Importing these modules registers their @job handlers in JOB_HANDLERS.
+import app.modules.admin.maintenance
+import app.modules.agents.service
+import app.modules.chat.context
+import app.modules.ingestion.service  # noqa: F401
 from app.core.jobs import JOB_HANDLERS
 from app.modules.ingestion.service import TransientIngestionError
 from app.worker.celery_app import celery_app
@@ -32,3 +36,5 @@ process_version = _make_task("ingestion.process_version", autoretry=(TransientIn
 
 execute_run = _make_task("agents.execute_run", max_retries=0)
 summarize_conversation = _make_task("chat.summarize_conversation", max_retries=2)
+retention_purge = _make_task("maintenance.retention_purge", max_retries=1)
+purge_soft_deleted = _make_task("maintenance.purge_soft_deleted", max_retries=1)

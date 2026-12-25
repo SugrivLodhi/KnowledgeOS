@@ -36,7 +36,7 @@ async def tail(
     last = start_id
     idle = 0
     while idle < max_idle_cycles:
-        resp = await r.xread({_key(run_id): last}, block=block_ms, count=100)
+        resp: Any = await r.xread({_key(run_id): last}, block=block_ms, count=100)
         if not resp:
             idle += 1
             yield ("", "ping", {})
@@ -53,5 +53,5 @@ async def tail(
 
 
 async def history(run_id: uuid.UUID | str) -> list[dict[str, Any]]:
-    entries = await get_redis().xrange(_key(run_id))
+    entries: Any = await get_redis().xrange(_key(run_id))
     return [{"id": i, "event": f["event"], "data": json.loads(f["data"])} for i, f in entries]

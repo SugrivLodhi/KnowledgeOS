@@ -462,7 +462,7 @@ async def search_documents_by_title(
         .where(
             Document.deleted_at.is_(None),
             visibility_for_kbs(ctx.user_id, kb_roles, Document.knowledge_base_id, Document.id, Document.restricted),
-            or_(Document.title.ilike(pattern), Document.tags.any(query.lower())),
+            or_(Document.title.ilike(pattern), Document.tags.contains([query.lower()])),
         )
         .order_by(Document.updated_at.desc())
         .limit(limit)

@@ -230,7 +230,7 @@ def parse_pdf(data: bytes) -> ParsedDocument:
             para = re.sub(r"[ \t]+", " ", para).strip()
             if para:
                 blocks.append(Block(text=para, page=page_no))
-    meta = {}
+    meta: dict[str, object] = {}
     if reader.metadata and reader.metadata.title:
         meta["title"] = str(reader.metadata.title)
     return ParsedDocument(blocks=blocks, page_count=len(reader.pages), metadata=meta)

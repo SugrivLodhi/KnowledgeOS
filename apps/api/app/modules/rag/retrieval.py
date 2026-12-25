@@ -43,7 +43,7 @@ def keyword_tsquery_text(query: str) -> str | None:
 
 
 def _base(kb_roles: dict[uuid.UUID, WorkspaceRole], user_id: uuid.UUID, filters: MetadataFilter) -> Select[Any]:
-    stmt = (
+    stmt: Select[*tuple[Any, ...]] = (
         select(
             DocumentChunk.id,
             DocumentChunk.document_id,

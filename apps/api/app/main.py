@@ -9,7 +9,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-import app.models_registry
+from app import models_registry as _models_registry  # noqa: F401  (registers ORM mappers)
 from app.api_router import api_router
 from app.core.config import get_settings
 from app.core.db import dispose_engines, init_engines

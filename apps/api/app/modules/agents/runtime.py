@@ -18,7 +18,7 @@ import json
 import time
 import uuid
 from contextlib import AsyncExitStack
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from agents import (
@@ -35,6 +35,7 @@ from agents import (
     RunState,
     Tool,
 )
+from agents.mcp import MCPServer
 from sqlalchemy import func, select
 
 from app.core.config import get_settings
@@ -269,11 +270,11 @@ async def build_agent(
         }
 
     approval = set(settings.approval_required_tools) | {n for n, t in BUILTIN_TOOLS.items() if t.requires_approval}
-    builtin = [n for n in snapshot["builtin"] if n != "remember" or snapshot["memory"]]
+    builtin = [n for n in cast("list[str]", snapshot["builtin"]) if n != "remember" or snapshot["memory"]]
     tools: list[Any] = build_builtin_tools(builtin, approval)
     tools += [_http_function_tool(t) for t in tool_rows if t.kind == ToolKind.http and t.name not in builtin]
 
-    mcp_servers = []
+    mcp_servers: list[MCPServer] = []
     if servers:
         from app.modules.mcp.client import build_server
 
@@ -463,7 +464,7 @@ async def execute_run(run_id: str, org_id: str, resume: bool = False) -> str:
                 ac.sources.extend(RetrievedChunk.model_validate(c) for c in envelope.get("sources", []))
                 for item in state.get_interruptions():
                     call_id = getattr(item.raw_item, "call_id", None)
-                    status, reason = decisions.get(call_id, (ApprovalStatus.rejected, "No decision recorded"))
+                    status, reason = decisions.get(call_id or "", (ApprovalStatus.rejected, "No decision recorded"))
                     if status == ApprovalStatus.approved:
                         state.approve(item)
                     else:
@@ -509,7 +510,9 @@ async def execute_run(run_id: str, org_id: str, resume: bool = False) -> str:
                     s.add(ar)
                     await s.flush()
                     pending.append({"approval_id": str(ar.id), "tool": name, "arguments": args})
-            await recorder._step("approval", ",".join(p["tool"] for p in pending), input_=pending, status="pending")
+            await recorder._step(
+                "approval", ",".join(str(p["tool"]) for p in pending), input_=pending, status="pending"
+            )
             await _finish(rid, org, user_id, status=RunStatus.awaiting_approval, recorder=recorder, state=state_str)
             await events.publish(rid, "approval_required", {"run_id": str(rid), "approvals": pending})
             return RunStatus.awaiting_approval.value

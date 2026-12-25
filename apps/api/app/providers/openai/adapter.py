@@ -39,7 +39,7 @@ def _client() -> AsyncOpenAI:
     )
 
 
-def _input(messages: list[ChatMessage]) -> list[dict[str, Any]]:
+def _input(messages: list[ChatMessage]) -> Any:  # SDK expects a large TypedDict union
     return [{"role": m.role, "content": m.content} for m in messages]
 
 
@@ -83,7 +83,7 @@ class OpenAIProvider:
         self, *, instructions: str, messages: list[ChatMessage], params: GenerationParams
     ) -> AsyncIterator[StreamEvent]:
         try:
-            stream = await self._client.responses.create(
+            stream: Any = await self._client.responses.create(
                 input=_input(messages), stream=True, **_common(params, instructions)
             )
             async for event in stream:

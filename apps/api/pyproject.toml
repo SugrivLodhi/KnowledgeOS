@@ -86,16 +86,19 @@ exclude = ["alembic/", "tests/"]
 
 [tool.importlinter]
 root_package = "app"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Core does not depend on domain modules"
 type = "forbidden"
 source_modules = ["app.core"]
 forbidden_modules = ["app.modules", "app.providers.openai"]
-ignore_imports = ["app.core.middleware -> app.modules.observability.metrics"]
+ignored_imports = ["app.core.middleware -> app.modules.observability.metrics"]
 
 [[tool.importlinter.contracts]]
 name = "OpenAI SDK only used by provider adapters and agent runtime"
 type = "forbidden"
 source_modules = ["app.modules.auth", "app.modules.orgs", "app.modules.workspaces", "app.modules.knowledge", "app.modules.ingestion", "app.modules.rag", "app.modules.assistants", "app.modules.chat", "app.modules.memory", "app.modules.evals", "app.modules.admin"]
 forbidden_modules = ["openai"]
+# Direct imports only: modules reach OpenAI solely through app.providers.registry.
+allow_indirect_imports = true
