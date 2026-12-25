@@ -1,0 +1,5 @@
+[project]
+name = "knowledgeos-mcp-utilities"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["mcp>=2.4.1", "uvicorn>=0.30"]
