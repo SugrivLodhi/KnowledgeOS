@@ -134,6 +134,40 @@ work but must get the manager's sign-off before sending anything important.
 assistant. It answers employees' questions instantly, proves every answer with a source, and never
 shows anyone something they shouldn't see."*
 
+### 2.2 How it makes money (plain language)
+
+Think of a **gym membership**.
+
+* **Free trial.** Every new company gets the top plan (Business) free for 14 days, like a trial week at a gym.
+* **Membership tiers.** After that, they pick a plan:
+
+  | Plan | Price | Who it's for |
+  |---|---|---|
+  | Free | ₹0 | A small team trying it out: 3 people, 1 workspace, chat only |
+  | Starter | ₹2,999 / month | A team that wants agents and evaluations: 10 people, 3 workspaces |
+  | Business | ₹9,999 / month | A company that also connects outside tools: 50 people, unlimited workspaces |
+  | Enterprise | Custom | Big customers, arranged by a sales conversation |
+
+  Paying yearly costs 10 months' price (2 months free). 18% GST is added on top.
+* **Fair use.** Every AI question costs me money (the AI provider charges per token), so each plan
+  includes a token allowance. Business customers who use more pay a small extra amount per 1,000
+  tokens at renewal, like a phone plan's extra data.
+* **Paying.** The customer pays by card, UPI or netbanking through Razorpay, an Indian payment
+  company. Every month (or year) the saved card is charged automatically.
+* **If a payment fails.** Nothing switches off immediately. The customer gets a warning banner and
+  7 days to fix it; we retry every day. After 7 days they drop to the Free plan. Their data is not deleted.
+* **Who earns what.** The customer pays me the subscription. I pay the AI provider for tokens and
+  the cloud provider for servers, and Razorpay keeps a small fee per payment. My profit is the difference.
+
+**Important to say honestly:** the payment part runs in **test mode**. It follows Razorpay's real
+steps, but a built-in simulator plays Razorpay's part, so nothing is really charged. Going live means
+plugging in a real Razorpay account in one clearly separated place.
+
+**Short version to say out loud:** *"It's a SaaS subscription: a free trial, then tiered monthly
+plans priced by team size, features and AI usage, billed automatically through Razorpay. I built the
+whole billing lifecycle (trial, checkout, invoices, renewals, failed payments, downgrades) and
+tested it end to end with a simulated gateway."*
+
 ---
 
 ## 3. The problem in detail
@@ -274,6 +308,25 @@ Browser ──▶ Next.js 16 (App Router; /api/* proxied ⇒ same-site cookies)
 
 ---
 
+### 5.4 Walkthrough: paying for a plan (simulated Razorpay)
+
+1. The owner clicks **Choose Starter**. The API creates a `billing_orders` row and asks the gateway
+   for an **order** (`order_…`). The amount is in **paise** (integers, never floats): ₹2,999 + 18%
+   GST = 353,882 paise.
+2. The browser opens the checkout dialog (in production this would be Razorpay Checkout). The
+   customer pays.
+3. The gateway returns `razorpay_payment_id`, `razorpay_order_id` and `razorpay_signature`. The
+   signature is HMAC-SHA256 of `order_id|payment_id` with the secret key, so the browser cannot fake it.
+4. The browser sends those to `/billing/checkout/verify`. The server recomputes the signature,
+   compares it in constant time, then **fulfils**: the subscription becomes active with a new period,
+   an invoice `KOS-2026-000123` is issued, and the plan's limits are written to the org's quota.
+5. Separately, the gateway sends a signed **webhook** (`payment.captured`) to
+   `/billing/webhooks/razorpay`, processed by a Celery worker. Whichever arrives second finds the
+   order already paid and does nothing.
+6. Every hour, a beat job checks subscriptions whose period ended: it charges the saved payment
+   token for the next period (plus overage), or moves the org to past due, to Free, or to a scheduled
+   downgrade.
+
 ## 6. Key decisions and trade-offs
 
 | Decision | Alternatives considered | Why this one | Cost of the choice |
@@ -356,6 +409,28 @@ Use this structure for each: **situation → what I measured → what I changed 
 * **What I did.** Interruptions serialize the agent's run state to Postgres with an `approval_request`. The decision is processed by a Celery worker that rehydrates the state and resumes, so API restarts do not lose runs. Rejection stops the run safely, and the decision and reason go to the audit log.
 
 ---
+
+### 7.7 Payments that never double-charge or double-activate
+
+* **Situation.** A payment can be reported twice: by the customer's browser right after paying, and
+  by the gateway's webhook a moment later. Either can come first, either can be retried, and the
+  webhook can be replayed. A naive handler would issue two invoices or extend the plan twice.
+* **What I built.**
+  * Fulfilment takes a **row lock** on the order and exits if it is already paid, so it is idempotent.
+  * Every webhook is recorded by its event id in a `billing_events` ledger with a unique constraint;
+    a replay is answered "duplicate".
+  * Both paths verify **HMAC signatures** (payment: `order_id|payment_id` with the key secret;
+    webhook: the raw body with the webhook secret), compared in constant time.
+  * A webhook whose amount differs from the order is refused, even with a valid signature.
+  * Money is integer paise end to end; GST rounds half up in one function.
+* **How I tested it without a Razorpay account.** A `MockRazorpayGateway` plays Razorpay's part: it
+  creates orders, produces the same signatures and signed webhooks, and can be told to decline. The
+  verification and fulfilment code is the real code. Tests cover forged signatures, replayed and
+  tampered webhooks, failed payments, renewals that fail, the grace period and expiry. The production
+  config refuses to start with billing enabled while the gateway is the mock.
+* **Lesson.** The end-to-end test found a real bug the unit tests missed: opening `/billing` directly
+  crashed, because a disabled query is "not loading" in TanStack Query v5, so the page read data that
+  did not exist yet. Real-browser tests earn their cost.
 
 ## 8. Security summary (for security-minded interviewers)
 
@@ -471,6 +546,41 @@ A: Be accurate about your process, including any AI tools you used. Interviewers
 explanation of the decisions, trade-offs and verification you understand and can defend more than
 who typed each line. Make sure you can walk through any file they open.
 
+**Q: How does the product make money?**
+A: Subscriptions. A 14-day trial of the top plan, then Free, Starter (₹2,999/month) or Business
+(₹9,999/month), plus Enterprise by contract. Plans differ in seats, workspaces, AI token allowance,
+request rate and features (agents, integrations, evaluations). Business pays overage per 1,000
+tokens above its allowance. AI tokens are my main variable cost, so each plan has a hard token cap
+to protect margins.
+
+**Q: Is the payment integration real?**
+A: The flow is real, the gateway is simulated. I implemented Razorpay's sequence (orders, checkout
+response, signature verification, signed webhooks, charging a saved token for renewals) behind a
+`PaymentGateway` interface, with a mock implementation that produces the same signatures. Going live
+means a real adapter for the same interface, plus refunds, disputes and proper GST invoicing, which I
+have not built. Production refuses to run billing with the mock.
+
+**Q: How do you stop a customer from using features they didn't pay for?**
+A: Limits are enforced on the server, inside the services, not by hiding buttons. Creating an agent,
+an MCP server, an evaluation, a workspace or an invitation checks the plan first and returns HTTP 402
+with the plan required. The token cap is checked before every model call, and the request rate is the
+lower of the owner's setting and the plan's.
+
+**Q: What happens when a renewal payment fails?**
+A: The subscription goes **past due**: features keep working, the owner sees a banner, and the job
+retries daily. After a 7-day grace period the org moves to Free. Nothing is deleted, and paying again
+restores the plan immediately.
+
+**Q: How do upgrades and downgrades work?**
+A: Upgrades are paid now, with a prorated credit for the unused part of the current period.
+Downgrades and cancellations are scheduled for the end of the period the customer already paid for,
+and can be undone until then.
+
+**Q: Who can see revenue across customers?**
+A: Only a platform admin, a flag set from the command line, never through the API. The console shows
+MRR, ARR, 30-day revenue and failed payments, and lets me assign plans or extend trials; every action
+is audited in the customer's audit log. Anyone else gets a 404, so the console's existence isn't revealed.
+
 ## 13. A 5-minute live demo script
 
 1. **Register** an org. The dashboard shows empty states (30 s).
@@ -480,7 +590,8 @@ who typed each line. Make sure you can walk through any file they open.
 5. **Create an agent** with `knowledge_search` requiring approval. Ask a question, show the **Approval required** card, approve it, then open **Agent runs** to show the execution trace (60 s).
 6. **Integrations:** register the bundled MCP server and discover tools. They start disabled (30 s).
 7. **Usage & activity** and **Audit log:** show the metered tokens and the audit entries for everything just done (30 s).
-8. Close with the security story: "Another org opening any of these URLs gets a 404, enforced by the database itself."
+8. **Plan & billing:** show the trial banner, choose Starter, click **Simulate failure** (nothing changes), then pay by UPI. Show the invoice with GST, and an MCP server being refused on Starter with an upgrade prompt (45 s, optional).
+9. Close with the security story: "Another org opening any of these URLs gets a 404, enforced by the database itself."
 
 ## 14. Glossary (in case you are asked to define terms)
 
@@ -494,3 +605,10 @@ who typed each line. Make sure you can walk through any file they open.
 * **SSE (Server-Sent Events):** a one-way HTTP stream from server to browser.
 * **SSRF (server-side request forgery):** tricking a server into calling internal addresses.
 * **Guardrail:** a check that runs before or after the model and can block a request.
+* **MRR / ARR:** monthly / annual recurring revenue from active subscriptions.
+* **Proration:** charging or crediting for the part of a billing period actually used.
+* **Webhook:** a server-to-server HTTP call that notifies you of an event (here, a payment captured or failed).
+* **Idempotent:** doing the same operation twice has the same effect as doing it once.
+* **HMAC signature:** a hash computed with a secret key; only someone with the key can produce it, so it proves the message is genuine.
+* **Paise:** 1/100 of a rupee; money is stored as whole paise to avoid floating-point errors.
+* **Grace period / dunning:** the time a customer keeps access after a failed payment, while payment is retried.
