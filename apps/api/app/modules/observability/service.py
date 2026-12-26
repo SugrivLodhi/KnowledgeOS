@@ -74,15 +74,26 @@ async def get_quota(org_id: uuid.UUID) -> OrgQuota | None:
 
 async def check_quota(org_id: uuid.UUID) -> None:
     """Runs before every model / embedding call, so it is one statement in one transaction:
-    the org's limit plus this month's usage (index ix_usage_records_org_created). No quota row
-    means unlimited, and then the usage sum is never evaluated."""
-    used_q = (
-        select(func.coalesce(func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0))
-        .where(UsageRecord.org_id == org_id, UsageRecord.created_at >= _month_start())
-        .scalar_subquery()
+    the org's limits plus usage (index ix_usage_records_org_created). Two limits apply:
+    the owner-set monthly quota (calendar month) and, when billing is on, the plan's hard token cap
+    for the current billing period. No quota row means unlimited."""
+    total = func.coalesce(func.sum(UsageRecord.input_tokens + UsageRecord.output_tokens), 0)
+    used_q = select(total).where(UsageRecord.org_id == org_id, UsageRecord.created_at >= _month_start())
+    plan_used_q = select(total).where(
+        UsageRecord.org_id == org_id,
+        UsageRecord.created_at >= func.coalesce(OrgQuota.plan_period_start, _month_start()),
     )
     async with tenant_session(org_id) as s:
-        row = (await s.execute(select(OrgQuota.monthly_token_limit, used_q).where(OrgQuota.org_id == org_id))).first()
+        row = (
+            await s.execute(
+                select(
+                    OrgQuota.monthly_token_limit,
+                    used_q.scalar_subquery(),
+                    OrgQuota.plan_token_cap,
+                    plan_used_q.correlate(OrgQuota).scalar_subquery(),
+                ).where(OrgQuota.org_id == org_id)
+            )
+        ).first()
     if row is None:
         return
     limit, used = int(row[0]), int(row[1] or 0)
@@ -91,12 +102,22 @@ async def check_quota(org_id: uuid.UUID) -> None:
             f"Monthly token quota exhausted ({used:,} / {limit:,} tokens)",
             extra={"used": used, "limit": limit},
         )
+    cap, plan_used = row[2], int(row[3] or 0)
+    if cap is not None and get_settings().billing_enabled and plan_used >= int(cap):
+        raise QuotaExceededError(
+            f"Your plan's token allowance for this billing period is used up ({plan_used:,} / {int(cap):,}). "
+            "Upgrade the plan to continue.",
+            code="plan_token_limit",
+            extra={"used": plan_used, "limit": int(cap)},
+        )
 
 
 async def enforce_request_rate(org_id: uuid.UUID) -> None:
-    """Per-org AI request rate (requests/minute) from the org quota."""
+    """Per-org AI request rate (requests/minute): the lower of the owner's quota and the plan's limit."""
     quota = await get_quota(org_id)
     limit = quota.requests_per_minute if quota else get_settings().default_requests_per_minute
+    if quota is not None and quota.plan_requests_per_minute and get_settings().billing_enabled:
+        limit = min(limit, quota.plan_requests_per_minute)
     await enforce(f"org-ai:{org_id}", limit=limit)
 
 

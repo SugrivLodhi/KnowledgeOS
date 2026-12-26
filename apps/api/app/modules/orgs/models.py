@@ -49,3 +49,8 @@ class OrgQuota(TimestampMixin, Base):
     monthly_token_limit: Mapped[int] = mapped_column(BigInteger, nullable=False)
     requests_per_minute: Mapped[int] = mapped_column(Integer, nullable=False)
     max_storage_mb: Mapped[int | None] = mapped_column(Integer)
+    # Plan limits, maintained by the billing module (None = unlimited). The effective limit is the
+    # lower of the owner-set quota above and the plan limit; plan tokens count from plan_period_start.
+    plan_token_cap: Mapped[int | None] = mapped_column(BigInteger)
+    plan_requests_per_minute: Mapped[int | None] = mapped_column(Integer)
+    plan_period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

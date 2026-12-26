@@ -7,6 +7,7 @@ import { useState } from "react";
 import { NativeSelect } from "@/components/ui/input";
 import { setCurrentWorkspace, useAuth, useCurrentWorkspace, useWorkspaces } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { BillingBanner } from "@/features/billing/banner";
 import { NAV } from "./nav";
 
 function OrgSwitcher() {
@@ -89,14 +90,17 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <OrgSwitcher />
       <WorkspaceSwitcher />
       <nav aria-label="Main" className="grid flex-1 content-start gap-4 overflow-y-auto">
-        {NAV.map((group) => (
-          <div key={group.section} className="grid gap-0.5">
-            <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              {group.section}
-            </p>
-            {group.items
-              .filter((i) => !i.requires || can(i.requires))
-              .map((item) => {
+        {NAV.map((group) => {
+          const items = group.items.filter(
+            (i) => (!i.requires || can(i.requires)) && (!i.platformOnly || !!me?.user.is_platform_admin),
+          );
+          if (!items.length) return null;
+          return (
+            <div key={group.section} className="grid gap-0.5">
+              <p className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                {group.section}
+              </p>
+              {items.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
                   <Link
@@ -114,8 +118,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   </Link>
                 );
               })}
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </nav>
       <div className="flex items-center justify-between gap-2 border-t pt-3">
         <div className="min-w-0 text-sm">
@@ -170,6 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <span className="font-semibold">KnowledgeOS</span>
         </header>
+        <BillingBanner />
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
           {children}
         </main>

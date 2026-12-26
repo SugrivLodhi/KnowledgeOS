@@ -30,6 +30,7 @@ important are:
 | Retention | `DEFAULT_CONVERSATION_RETENTION_DAYS`, `SOFT_DELETE_PURGE_DAYS` |
 | Recovery | `STALE_JOB_SECONDS` (900), `STALE_EVAL_SECONDS` (7200), `WORKER_VISIBILITY_TIMEOUT_SECONDS` (1800) |
 | Integrations | `MCP_ALLOWED_HOSTS`, `OUTBOUND_HTTP_TIMEOUT_SECONDS` |
+| Billing (test mode only) | `BILLING_ENABLED` (true in dev; **production refuses true**, and the prod compose file sets false), `PAYMENT_PROVIDER` (`mock` is the only value), `BILLING_TRIAL_DAYS` (14), `BILLING_GRACE_DAYS` (7), `BILLING_GST_PERCENT` (18), `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` (mock values that sign simulated payments; never real keys). Platform owner: `docker compose exec api python -m app.cli grant-platform-admin you@example.com` |
 
 Generate secrets:
 

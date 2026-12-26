@@ -17,3 +17,4 @@ supersedes the old one. Use [template.md](template.md).
 | [0009](0009-sse-streaming.md) | SSE with resumable Redis streams | Accepted |
 | [0010](0010-mcp-tool-exposure.md) | MCP tools disabled by default, assigned per assistant | Accepted |
 | [0011](0011-implementation-deviations.md) | Deviations from the original plan | Accepted |
+| [0012](0012-billing-mock-razorpay.md) | Subscription billing with a simulated Razorpay gateway | Accepted |

@@ -4,6 +4,7 @@ from app.modules.agents import models as _agents  # noqa: F401
 from app.modules.assistants import models as _assistants  # noqa: F401
 from app.modules.audit import models as _audit  # noqa: F401
 from app.modules.auth import models as _auth  # noqa: F401
+from app.modules.billing import models as _billing  # noqa: F401
 from app.modules.chat import models as _chat  # noqa: F401
 from app.modules.evals import models as _evals  # noqa: F401
 from app.modules.ingestion import models as _ingestion  # noqa: F401

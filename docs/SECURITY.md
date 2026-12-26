@@ -120,6 +120,17 @@ The host is resolved and every address must be public (private, loopback, link-l
 | Storage | unlimited (configurable) | per organization |
 | Agent | ≤ 25 turns, ≤ 600 s, 60 s per tool | per run |
 | SQL statement timeout | 30 s | per connection |
+| Plan limits (when billing is on) | per plan | seats, workspaces and features return 402; the per-period token cap returns 429 `plan_token_limit`; the effective request rate is the lower of the owner quota and the plan |
+
+**Billing (test mode).** The payment gateway is simulated ([ADR-0012](adr/0012-billing-mock-razorpay.md)).
+The protections a real integration needs are implemented and tested anyway:
+* payment signatures and webhook signatures are verified with HMAC-SHA256 and constant-time comparison;
+* webhooks are idempotent per event id, and a webhook whose amount differs from the order is refused;
+* fulfilment locks the order row;
+* only owners can pay or change plans;
+* invoices are append-only for the runtime role;
+* the platform console returns 404 to anyone without `is_platform_admin`, which only the CLI can set;
+* the production settings refuse to start with billing enabled while the gateway is the mock.
 
 ## 9. HTTP hardening
 

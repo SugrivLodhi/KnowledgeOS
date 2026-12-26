@@ -33,6 +33,7 @@ from app.modules.assistants.models import Assistant, AssistantKnowledgeBase, Ass
 from app.modules.assistants.schemas import AssistantSettings
 from app.modules.assistants.service import require_assistant
 from app.modules.audit import service as audit
+from app.modules.billing import service as billing
 from app.modules.evals import metrics as m
 from app.modules.evals.models import EvaluationCase, EvaluationDataset, EvaluationResult, EvaluationRun
 from app.modules.evals.schemas import (
@@ -83,6 +84,7 @@ async def _require_dataset(session: AsyncSession, ctx: TenantCtx, dataset_id: uu
 
 
 async def create_dataset(session: AsyncSession, ctx: TenantCtx, body: DatasetCreate) -> DatasetOut:
+    await billing.require_feature(session, ctx.org_id, "evaluations")
     readable = await readable_kb_roles(session, ctx, body.knowledge_base_ids)
     if set(readable) != set(body.knowledge_base_ids):
         raise NotFoundError("Knowledge base not found")
@@ -160,6 +162,7 @@ async def delete_dataset(session: AsyncSession, ctx: TenantCtx, dataset_id: uuid
 # --------------------------------------------------------------------------- runs
 async def start_run(session: AsyncSession, ctx: TenantCtx, dataset_id: uuid.UUID, config: RunConfig) -> RunOut:
     ds = await _require_dataset(session, ctx, dataset_id)
+    await billing.require_feature(session, ctx.org_id, "evaluations")
     if config.assistant_id is not None:
         await require_assistant(session, ctx, config.assistant_id)
     has_cases = await session.scalar(select(func.count()).where(EvaluationCase.dataset_id == ds.id))

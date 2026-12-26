@@ -1,6 +1,7 @@
 "use client";
 
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { toast, Toaster } from "sonner";
 import { ApiError } from "@/lib/api";
@@ -23,6 +24,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
           // Mutations show their error unless the caller handles it (meta.silent).
           onError: (error, _v, _c, mutation) => {
             if (mutation.meta?.silent) return;
+            if (error instanceof ApiError && error.code === "plan_upgrade_required") {
+              toast.error(error.message, {
+                action: (
+                  <Link href="/billing" className="ml-auto shrink-0 text-xs font-medium underline">
+                    View plans
+                  </Link>
+                ),
+              });
+              return;
+            }
             toast.error(error instanceof Error ? error.message : "Request failed");
           },
         }),

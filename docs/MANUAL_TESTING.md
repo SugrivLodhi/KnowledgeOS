@@ -329,7 +329,67 @@ These are the most important negative tests. Each must fail safely.
    The chat sidebar shows **Load more** after 30 conversations, and its filter searches all conversations on the server.
 5. [ ] Error toasts are readable and do not leak internals.
 
-## 14. Cleanup
+## 14. Billing and plans (test mode: simulated Razorpay)
+
+No real payment is made, and no request leaves your machine. The gateway is simulated, but the
+signature checks, webhooks and fulfilment are the real code paths ([ADR-0012](adr/0012-billing-mock-razorpay.md)).
+Use a **new** organization so the trial starts fresh (register a new account).
+
+### 14.1 Trial and the plan page (Owner)
+
+1. [ ] After registering, a banner reads **"Business trial: 14 days left"**.
+2. [ ] Open **Plan & billing** in the sidebar. **Expected:**
+   * a yellow **Test mode** notice;
+   * the plan is **Business** with a **Trial** badge;
+   * usage meters for tokens, seats (1 / 50) and workspaces;
+   * four plan cards. Switching **Monthly / Yearly** changes the prices (yearly = 10 months).
+
+### 14.2 Pay for a plan
+
+1. [ ] Click **Choose Starter**. A dialog opens with **TEST MODE (simulated)**, an `order_…` id, and the total **₹3,538.82** (₹2,999 + 18% GST ₹539.82).
+2. [ ] Click **Simulate failure**. **Expected:** an error saying the payment was declined; the plan is still Business trial.
+3. [ ] Choose **UPI**, then click **Pay ₹3,538.82**. **Expected:**
+   * the toast **"Payment received: Starter is active"**;
+   * the plan shows **Starter** with an **Active** badge;
+   * a renewal date and **UPI success@razorpay (test)** as the payment method.
+4. [ ] **Invoices** lists one `KOS-YYYY-NNNNNN` invoice marked **paid**. Open it. **Expected:**
+   * line item **Starter plan, monthly ₹2,999**, GST ₹539.82, total ₹3,538.82;
+   * the "Test mode" stamp;
+   * **Print / save as PDF** opens the print dialog.
+5. [ ] Starter has no integrations: open **Integrations** and add an MCP server. **Expected:** the error toast says MCP and HTTP integrations need Business, with a **View plans** link.
+
+### 14.3 Upgrade, downgrade, cancel
+
+1. [ ] Click **Upgrade to Business**. **Expected:** the dialog shows a **Credit for unused time** line, and the total is lower than ₹11,798.82. Pay.
+2. [ ] On the Starter card, click **Switch at period end**. **Expected:** a note saying it switches to Starter on the renewal date, and a **Keep current plan** button.
+3. [ ] Click **Keep current plan**, then **Cancel subscription** and confirm. **Expected:** "Cancelled: Business stays active until …". Click **Keep current plan** again to undo it.
+
+### 14.4 Roles
+
+1. [ ] Sign in as an **Admin** of the organization. **Expected:** Plan & billing is visible, but there are no buy, cancel or upgrade buttons.
+2. [ ] As a **Member**, the Plan & billing link is hidden, and `GET /api/v1/billing/subscription` returns `403`.
+
+### 14.5 Platform console, renewals and failures (operator)
+
+1. [ ] Grant yourself platform admin, then sign out and back in:
+   `docker compose exec api python -m app.cli grant-platform-admin <your email>`.
+   **Expected:** a **Platform console** item appears under "Platform".
+2. [ ] The console shows MRR, ARR, revenue (30 days), failed payments, and every organization with its plan and status.
+3. [ ] On your paying org, choose **Actions → Period ends now (renew)**. **Expected:** the toast "Simulated: renewed", and a new **renewal** invoice on the billing page.
+4. [ ] Choose **Period ends, card declined**. **Expected:**
+   * status **past due**, and a red banner in the app saying the payment failed, with the grace end date;
+   * a **failed** invoice;
+   * features keep working.
+5. [ ] Choose **End grace period**. **Expected:** the org moves to **Free**. Creating an agent-mode assistant or a second workspace is refused with an upgrade message.
+6. [ ] On another org that is still trialing, use **Extend trial 7 days**. On any org, **Assign Enterprise (12 mo)**. **Expected:** the plan and status change; the audit log of that org shows `billing.plan_assign`.
+7. [ ] A user who is not a platform admin who opens `/platform` sees "Not available", and the API returns `404` for `/api/v1/billing/platform/overview`.
+
+### 14.6 Webhook security (API)
+
+1. [ ] Send `POST /api/v1/billing/webhooks/razorpay` with any JSON body and a wrong `X-Razorpay-Signature`. **Expected:** `401` (`webhook_signature_invalid`).
+2. [ ] Send `POST /api/v1/billing/checkout/verify` with a made-up signature for a real order. **Expected:** `422` (`payment_signature_invalid`); the plan does not change.
+
+## 15. Cleanup
 
 * Organizations created during the test remain in the dev database. To start fresh:
   `docker compose down -v` deletes **all** local data, then run `docker compose up -d`.
@@ -355,3 +415,4 @@ These are the most important negative tests. Each must fail safely.
 | 11 Isolation & security | | |
 | 12 Operations | | |
 | 13 UI quality | | |
+| 14 Billing | | |

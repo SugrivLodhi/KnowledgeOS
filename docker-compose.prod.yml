@@ -9,6 +9,8 @@ name: knowledgeos-prod
 
 x-prod-env: &prod-env
   ENVIRONMENT: production
+  # Only the mock payment gateway exists; production refuses to start with it enabled.
+  BILLING_ENABLED: "false"
   DATABASE_URL: postgresql+asyncpg://knowledgeos_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD}@postgres:5432/knowledgeos
   ADMIN_DATABASE_URL: postgresql+asyncpg://knowledgeos:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/knowledgeos
   REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0

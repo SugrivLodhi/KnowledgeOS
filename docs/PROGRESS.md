@@ -4,6 +4,19 @@ Last updated: 2026-12-26. A phase is marked **Done** only when its acceptance cr
 [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) are met and verified. Anything not verified
 in this environment is listed under *Known gaps*, not claimed.
 
+## Billing addition (2026-12-26)
+
+Subscription billing with a **simulated** Razorpay gateway ([ADR-0012](adr/0012-billing-mock-razorpay.md)).
+Verified on 2026-12-26:
+
+| Check | Result |
+|---|---|
+| Backend | ruff and format clean (183 files), mypy clean (139 files), 2 import contracts kept, **212 passed** (14 new billing tests plus updated sweep and settings tests), coverage **82 %** (billing module 78 %) |
+| Frontend | tsc, eslint and prettier clean, Vitest **59 passed** (6 new) |
+| End-to-end (Playwright, Compose stack) | **11 passed**, including the new billing journey: trial → declined payment → paid → invoice → cancel → resume. The first run of the new spec found a real crash on a direct load of `/billing` (a disabled query read as loaded), which is now fixed |
+| Smoke script vs. rebuilt stack | passed |
+| Live stack | migration 0005 applied (existing orgs backfilled onto a Business trial); the Celery worker runs `billing.deliver_webhook` (`failure_recorded`, `already_paid` seen in logs); `python -m app.cli run-renewals` runs inside the API container |
+
 ## Verification snapshot (final run, 2026-12-25)
 
 | Check | Result |
@@ -38,6 +51,7 @@ in this environment is listed under *Known gaps*, not claimed.
 | 11 Observability & eval | Done | Usage records per call, `/metrics`, `test_evals.py`, CLI gate |
 | 12 Admin & analytics | Done | `test_admin.py` (quota 429, aggregates, audit coverage); e2e dashboard + audit filter |
 | 13 Hardening | Done | Authz sweep, upload fuzzing, SSRF unit tests, query plans + load numbers, stalled-job recovery (`test_recovery.py`, beat job), prod profile, CI, docs |
+| 14 Billing (test mode) | Done, mock gateway only | `test_billing.py` (checkout, signature and webhook verification, idempotency, amount tampering, failure, proration, scheduled downgrade, renewal failure, grace, cancel, 402 entitlements, token cap, roles, platform console), `billing.spec.ts` e2e. Not a live payment integration: see gap 8 |
 
 ## Known gaps (honest list)
 
@@ -69,5 +83,17 @@ in this environment is listed under *Known gaps*, not claimed.
    * Its recall is 0.86–0.96 on synthetic data, and some individual queries lose most of their neighbours.
    * It is therefore off by default, and its recall on real embeddings is **untested**.
    * Details in [PERFORMANCE.md](PERFORMANCE.md).
-8. **Out of scope for v1**, per the requirements: SSO/SAML, billing, OCR, external connectors,
-   Kubernetes manifests.
+8. **Billing runs in test mode only.** The Razorpay flow (orders, Checkout response, payment and
+   webhook signatures, renewals with saved tokens) is **simulated** by `MockRazorpayGateway`. No
+   Razorpay API has been called. Production settings refuse to start with billing enabled.
+   **Not built:**
+   * a real Razorpay adapter (Checkout.js, recurring payments or tokenisation, webhook registration);
+   * refunds and disputes;
+   * dunning emails;
+   * legally valid GST invoices (seller GSTIN, place of supply, HSN/SAC codes);
+   * editable plans (prices live in code).
+
+   Coverage measurement reports 53 % for `billing/platform.py` even though `test_billing.py` calls
+   every function in it through the API. This was not investigated further.
+9. **Out of scope for v1**, per the requirements: SSO/SAML, OCR, external connectors, Kubernetes
+   manifests.

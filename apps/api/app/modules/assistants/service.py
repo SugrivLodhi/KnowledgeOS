@@ -23,6 +23,7 @@ from app.modules.assistants.schemas import (
     ToolCatalogEntry,
 )
 from app.modules.audit import service as audit
+from app.modules.billing import service as billing
 from app.modules.knowledge.models import KnowledgeBase
 from app.modules.tools.models import Tool
 from app.modules.workspaces.access import accessible_workspace_roles, require_workspace
@@ -171,6 +172,8 @@ async def create_assistant(
     session: AsyncSession, ctx: TenantCtx, workspace_id: uuid.UUID, body: AssistantCreate
 ) -> AssistantOut:
     await require_workspace(session, ctx, workspace_id, WsPerm.ASSISTANT_WRITE)
+    if body.mode == "agent":
+        await billing.require_feature(session, ctx.org_id, "agents")
     await _validate_links(
         session, ctx, workspace_id, body.knowledge_base_ids, body.tool_ids, body.builtin_tools, body.memory_enabled
     )
@@ -207,6 +210,8 @@ async def update_assistant(
 ) -> AssistantOut:
     a, _ = await require_assistant(session, ctx, assistant_id, WsPerm.ASSISTANT_WRITE)
     current = await _out(session, a)
+    if body.mode == "agent" and a.mode != "agent":
+        await billing.require_feature(session, ctx.org_id, "agents")
     memory = body.memory_enabled if body.memory_enabled is not None else a.memory_enabled
     await _validate_links(
         session,

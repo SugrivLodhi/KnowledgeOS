@@ -140,6 +140,19 @@ class Settings(BaseSettings):
     default_conversation_retention_days: int = 365
     soft_delete_purge_days: int = 7
 
+    # --- billing ------------------------------------------------------------------
+    # Plans, trials, Razorpay checkout and renewals (app.modules.billing). Only the mock gateway
+    # exists: it follows Razorpay's order -> checkout -> signature -> webhook flow with fake money.
+    billing_enabled: bool = True  # false = no plan limits (self-hosted / internal deployments)
+    payment_provider: Literal["mock"] = "mock"
+    billing_trial_days: int = Field(default=14, ge=0, le=90)
+    billing_grace_days: int = Field(default=7, ge=0, le=60)  # past_due before dropping to Free
+    billing_gst_percent: int = Field(default=18, ge=0, le=50)
+    billing_currency: Literal["INR"] = "INR"
+    razorpay_key_id: str = "rzp_test_mockKnowledgeOS"
+    razorpay_key_secret: str = "mock-key-secret-not-for-production"
+    razorpay_webhook_secret: str = "mock-webhook-secret-not-for-production"
+
     @field_validator("cors_origins", "allowed_extensions", "allowed_chat_models", "mcp_allowed_hosts", mode="before")
     @classmethod
     def _split_csv(cls, v: object) -> object:
@@ -183,6 +196,8 @@ class Settings(BaseSettings):
             problems.append("default database / object storage credentials must be replaced")
         if any(o.startswith("http://") and "localhost" not in o for o in self.cors_origins):
             problems.append("CORS_ORIGINS must use https")
+        if self.billing_enabled and self.payment_provider == "mock":
+            problems.append("BILLING_ENABLED with the mock payment gateway is not allowed (set BILLING_ENABLED=false)")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems))
         return self

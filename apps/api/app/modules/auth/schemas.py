@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     created_at: datetime
+    is_platform_admin: bool = False
 
 
 class MembershipOut(BaseModel):

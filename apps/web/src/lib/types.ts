@@ -54,6 +54,14 @@ export type Quota = S["QuotaOut"];
 export type AuditLog = S["AuditLogOut"];
 export type UserActivity = S["UserActivity"];
 export type Overview = S["Overview"];
+export type Plan = S["PlanOut"];
+export type Subscription = S["SubscriptionOut"];
+export type Checkout = S["CheckoutOut"];
+export type Invoice = S["InvoiceOut"];
+export type InvoiceDetail = S["InvoiceDetail"];
+export type PlatformOverview = S["PlatformOverview"];
+export type PlatformOrg = S["PlatformOrg"];
+export type BillingCycle = "monthly" | "yearly";
 
 export interface Page<T> {
   items: T[];

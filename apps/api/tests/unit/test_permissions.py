@@ -26,14 +26,17 @@ def test_production_settings_refuse_dev_defaults():
 
     with pytest.raises(ValidationError, match="JWT_SECRET"):
         Settings(environment="production", _env_file=None)
-    ok = Settings(
-        _env_file=None,
-        environment="production",
-        jwt_secret="x" * 48,
-        encryption_key="k" * 44,
-        cookie_secure=True,
-        s3_secret_key="prod-secret",
-        database_url="postgresql+asyncpg://app:strong@db:5432/kos",
-        cors_origins=["https://kos.example.com"],
-    )
+    prod: dict[str, object] = {
+        "environment": "production",
+        "jwt_secret": "x" * 48,
+        "encryption_key": "k" * 44,
+        "cookie_secure": True,
+        "s3_secret_key": "prod-secret",
+        "database_url": "postgresql+asyncpg://app:strong@db:5432/kos",
+        "cors_origins": ["https://kos.example.com"],
+    }
+    ok = Settings(_env_file=None, **prod, billing_enabled=False)  # type: ignore[arg-type]
     assert ok.is_production
+    # Only the simulated payment gateway exists, so production must not enable billing.
+    with pytest.raises(ValidationError, match="BILLING_ENABLED"):
+        Settings(_env_file=None, **prod, billing_enabled=True)  # type: ignore[arg-type]

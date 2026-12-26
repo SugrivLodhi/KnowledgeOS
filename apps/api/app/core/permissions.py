@@ -20,6 +20,8 @@ class OrgPerm(StrEnum):
     INTEGRATIONS_MANAGE = "integrations:manage"  # MCP servers + external tools
     EVALS_READ = "evals:read"
     EVALS_MANAGE = "evals:manage"
+    BILLING_READ = "billing:read"  # plan, usage meters, invoices
+    BILLING_MANAGE = "billing:manage"  # checkout, plan changes, cancel: the owner pays
 
 
 class WsPerm(StrEnum):
@@ -34,7 +36,7 @@ class WsPerm(StrEnum):
 _ALL_ORG = set(OrgPerm)
 ORG_ROLE_PERMS: dict[OrgRole, set[OrgPerm]] = {
     OrgRole.owner: _ALL_ORG,
-    OrgRole.admin: _ALL_ORG - {OrgPerm.ORG_DELETE, OrgPerm.QUOTAS_MANAGE},
+    OrgRole.admin: _ALL_ORG - {OrgPerm.ORG_DELETE, OrgPerm.QUOTAS_MANAGE, OrgPerm.BILLING_MANAGE},
     OrgRole.member: {
         OrgPerm.ORG_READ,
         OrgPerm.MEMBERS_READ,

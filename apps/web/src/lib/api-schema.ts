@@ -1237,6 +1237,284 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/billing/plans": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Plans */
+    get: operations["plans_api_v1_billing_plans_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/subscription": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Subscription */
+    get: operations["subscription_api_v1_billing_subscription_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/checkout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Checkout */
+    post: operations["checkout_api_v1_billing_checkout_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/checkout/verify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify */
+    post: operations["verify_api_v1_billing_checkout_verify_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/mock-razorpay/pay": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mock Razorpay Pay
+     * @description TEST MODE: stands in for the Razorpay Checkout popup. Absent when a real gateway is configured.
+     */
+    post: operations["mock_razorpay_pay_api_v1_billing_mock_razorpay_pay_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/subscription/change": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Change */
+    post: operations["change_api_v1_billing_subscription_change_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/subscription/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel */
+    post: operations["cancel_api_v1_billing_subscription_cancel_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/subscription/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Resume */
+    post: operations["resume_api_v1_billing_subscription_resume_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/invoices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Invoices */
+    get: operations["invoices_api_v1_billing_invoices_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/invoices/{invoice_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Invoice */
+    get: operations["invoice_api_v1_billing_invoices__invoice_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/webhooks/razorpay": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Razorpay Webhook
+     * @description Gateway → server. No user auth: authenticity comes from the HMAC signature over the raw body.
+     */
+    post: operations["razorpay_webhook_api_v1_billing_webhooks_razorpay_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/platform/overview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Platform Overview */
+    get: operations["platform_overview_api_v1_billing_platform_overview_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/platform/orgs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Platform Orgs */
+    get: operations["platform_orgs_api_v1_billing_platform_orgs_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/platform/orgs/{org_id}/assign-plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Platform Assign */
+    post: operations["platform_assign_api_v1_billing_platform_orgs__org_id__assign_plan_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/platform/orgs/{org_id}/extend-trial": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Platform Extend Trial */
+    post: operations["platform_extend_trial_api_v1_billing_platform_orgs__org_id__extend_trial_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/billing/platform/orgs/{org_id}/simulate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Platform Simulate */
+    post: operations["platform_simulate_api_v1_billing_platform_orgs__org_id__simulate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1309,6 +1587,22 @@ export interface components {
      * @enum {string}
      */
     ApprovalStatus: "pending" | "approved" | "rejected";
+    /** AssignPlanIn */
+    AssignPlanIn: {
+      /** Plan Code */
+      plan_code: string;
+      /**
+       * Billing Cycle
+       * @default monthly
+       * @enum {string}
+       */
+      billing_cycle: "monthly" | "yearly";
+      /**
+       * Months
+       * @default 12
+       */
+      months: number;
+    };
     /** AssistantCreate */
     AssistantCreate: {
       /** Name */
@@ -1532,6 +1826,19 @@ export interface components {
        */
       restricted: boolean;
     };
+    /** Breakdown */
+    Breakdown: {
+      /** Subtotal Paise */
+      subtotal_paise: number;
+      /** Credit Paise */
+      credit_paise: number;
+      /** Tax Paise */
+      tax_paise: number;
+      /** Total Paise */
+      total_paise: number;
+      /** Gst Percent */
+      gst_percent: number;
+    };
     /** CaseIn */
     CaseIn: {
       /** Question */
@@ -1558,6 +1865,64 @@ export interface components {
        * Format: uuid
        */
       id: string;
+    };
+    /** ChangePlanIn */
+    ChangePlanIn: {
+      /** Plan Code */
+      plan_code: string;
+      /**
+       * Billing Cycle
+       * @default monthly
+       * @enum {string}
+       */
+      billing_cycle: "monthly" | "yearly";
+    };
+    /** CheckoutIn */
+    CheckoutIn: {
+      /** Plan Code */
+      plan_code: string;
+      /**
+       * Billing Cycle
+       * @default monthly
+       * @enum {string}
+       */
+      billing_cycle: "monthly" | "yearly";
+    };
+    /**
+     * CheckoutOut
+     * @description What the browser needs to open Razorpay Checkout (key, order, amount, prefill).
+     */
+    CheckoutOut: {
+      /**
+       * Order Id
+       * Format: uuid
+       */
+      order_id: string;
+      /** Gateway Order Id */
+      gateway_order_id: string | null;
+      /** Key Id */
+      key_id: string;
+      /** Amount */
+      amount: number;
+      /** Currency */
+      currency: string;
+      /** Kind */
+      kind: string;
+      plan: components["schemas"]["PlanOut"];
+      /** Billing Cycle */
+      billing_cycle: string;
+      breakdown: components["schemas"]["Breakdown"];
+      /** Prefill */
+      prefill: {
+        [key: string]: string;
+      };
+      /** Gateway Mode */
+      gateway_mode: string;
+      /**
+       * Fulfilled
+       * @default false
+       */
+      fulfilled: boolean;
     };
     /** ChunkOut */
     ChunkOut: {
@@ -1873,6 +2238,14 @@ export interface components {
        */
       created_at: string;
     };
+    /** ExtendTrialIn */
+    ExtendTrialIn: {
+      /**
+       * Days
+       * @default 7
+       */
+      days: number;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -2006,6 +2379,96 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+    };
+    /** InvoiceDetail */
+    InvoiceDetail: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Number */
+      number: string;
+      /** Status */
+      status: string;
+      /** Reason */
+      reason: string;
+      /** Plan Code */
+      plan_code: string;
+      /** Billing Cycle */
+      billing_cycle: string;
+      /** Period Start */
+      period_start: string | null;
+      /** Period End */
+      period_end: string | null;
+      /** Subtotal Paise */
+      subtotal_paise: number;
+      /** Credit Paise */
+      credit_paise: number;
+      /** Tax Paise */
+      tax_paise: number;
+      /** Total Paise */
+      total_paise: number;
+      /** Currency */
+      currency: string;
+      /** Gateway Payment Id */
+      gateway_payment_id: string | null;
+      /**
+       * Issued At
+       * Format: date-time
+       */
+      issued_at: string;
+      /** Line Items */
+      line_items: {
+        [key: string]: unknown;
+      }[];
+      /** Billed To */
+      billed_to: {
+        [key: string]: unknown;
+      };
+      /** Seller */
+      seller: {
+        [key: string]: string;
+      };
+    };
+    /** InvoiceOut */
+    InvoiceOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Number */
+      number: string;
+      /** Status */
+      status: string;
+      /** Reason */
+      reason: string;
+      /** Plan Code */
+      plan_code: string;
+      /** Billing Cycle */
+      billing_cycle: string;
+      /** Period Start */
+      period_start: string | null;
+      /** Period End */
+      period_end: string | null;
+      /** Subtotal Paise */
+      subtotal_paise: number;
+      /** Credit Paise */
+      credit_paise: number;
+      /** Tax Paise */
+      tax_paise: number;
+      /** Total Paise */
+      total_paise: number;
+      /** Currency */
+      currency: string;
+      /** Gateway Payment Id */
+      gateway_payment_id: string | null;
+      /**
+       * Issued At
+       * Format: date-time
+       */
+      issued_at: string;
     };
     /**
      * JobStatus
@@ -2261,6 +2724,30 @@ export interface components {
         [key: string]: string;
       } | null;
     };
+    /** Meter */
+    Meter: {
+      /** Used */
+      used: number;
+      /** Limit */
+      limit: number | null;
+    };
+    /** MockPayIn */
+    MockPayIn: {
+      /** Razorpay Order Id */
+      razorpay_order_id: string;
+      /**
+       * Method
+       * @default card
+       * @enum {string}
+       */
+      method: "card" | "upi" | "netbanking";
+      /**
+       * Outcome
+       * @default success
+       * @enum {string}
+       */
+      outcome: "success" | "failure";
+    };
     /** ModelsOut */
     ModelsOut: {
       /** Default */
@@ -2370,6 +2857,13 @@ export interface components {
       /** Next Cursor */
       next_cursor?: string | null;
     };
+    /** Page[InvoiceOut] */
+    Page_InvoiceOut_: {
+      /** Items */
+      items: components["schemas"]["InvoiceOut"][];
+      /** Next Cursor */
+      next_cursor?: string | null;
+    };
     /** Page[MemoryOut] */
     Page_MemoryOut_: {
       /** Items */
@@ -2382,6 +2876,93 @@ export interface components {
       /** User Id */
       user_id?: string | null;
       role?: components["schemas"]["WorkspaceRole"] | null;
+    };
+    /** PlanOut */
+    PlanOut: {
+      /** Code */
+      code: string;
+      /** Name */
+      name: string;
+      /** Description */
+      description: string;
+      /** Rank */
+      rank: number;
+      /** Monthly Paise */
+      monthly_paise: number;
+      /** Yearly Paise */
+      yearly_paise: number;
+      /** Seats */
+      seats: number | null;
+      /** Workspaces */
+      workspaces: number | null;
+      /** Included Tokens */
+      included_tokens: number | null;
+      /** Token Hard Cap */
+      token_hard_cap: number | null;
+      /** Overage Paise Per 1K Tokens */
+      overage_paise_per_1k_tokens: number | null;
+      /** Requests Per Minute */
+      requests_per_minute: number;
+      /** Features */
+      features: string[];
+      /** Self Serve */
+      self_serve: boolean;
+    };
+    /** PlatformOrg */
+    PlatformOrg: {
+      /**
+       * Org Id
+       * Format: uuid
+       */
+      org_id: string;
+      /** Name */
+      name: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Plan Code */
+      plan_code: string;
+      /** Status */
+      status: string;
+      /** Billing Cycle */
+      billing_cycle: string;
+      /** Current Period End */
+      current_period_end: string | null;
+      /** Trial Ends At */
+      trial_ends_at: string | null;
+      /** Seats Used */
+      seats_used: number;
+      /** Mrr Paise */
+      mrr_paise: number;
+      /** Last Invoice */
+      last_invoice: {
+        [key: string]: unknown;
+      } | null;
+      /** Mock Fail Next Charge */
+      mock_fail_next_charge: boolean;
+    };
+    /** PlatformOverview */
+    PlatformOverview: {
+      /** Organizations */
+      organizations: number;
+      /** By Status */
+      by_status: {
+        [key: string]: number;
+      };
+      /** By Plan */
+      by_plan: {
+        [key: string]: number;
+      };
+      /** Mrr Paise */
+      mrr_paise: number;
+      /** Arr Paise */
+      arr_paise: number;
+      /** Revenue 30D Paise */
+      revenue_30d_paise: number;
+      /** Failed Payments 30D */
+      failed_payments_30d: number;
     };
     /** QuotaOut */
     QuotaOut: {
@@ -2620,6 +3201,15 @@ export interface components {
       /** Latency Ms */
       latency_ms: number;
     };
+    /** SimulateIn */
+    SimulateIn: {
+      /**
+       * Action
+       * @default renew
+       * @enum {string}
+       */
+      action: "renew" | "fail" | "end_grace";
+    };
     /** StepOut */
     StepOut: {
       /**
@@ -2646,6 +3236,66 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+    };
+    /** SubscriptionOut */
+    SubscriptionOut: {
+      /** Billing Enabled */
+      billing_enabled: boolean;
+      /** Gateway Mode */
+      gateway_mode: string;
+      plan: components["schemas"]["PlanOut"];
+      effective_plan: components["schemas"]["PlanOut"];
+      /** Status */
+      status: string;
+      /** Billing Cycle */
+      billing_cycle: string;
+      /**
+       * Current Period Start
+       * Format: date-time
+       */
+      current_period_start: string;
+      /** Current Period End */
+      current_period_end: string | null;
+      /** Trial Ends At */
+      trial_ends_at: string | null;
+      /** Trial Days Left */
+      trial_days_left: number | null;
+      /** Cancel At Period End */
+      cancel_at_period_end: boolean;
+      pending_plan: components["schemas"]["PlanOut"] | null;
+      /** Pending Cycle */
+      pending_cycle: string | null;
+      /** Past Due Since */
+      past_due_since: string | null;
+      /** Grace Ends At */
+      grace_ends_at: string | null;
+      /** Payment Method Label */
+      payment_method_label: string | null;
+      tokens: components["schemas"]["TokenMeter"];
+      seats: components["schemas"]["Meter"];
+      workspaces: components["schemas"]["Meter"];
+      /** Features */
+      features: {
+        [key: string]: boolean;
+      };
+      /** Gst Percent */
+      gst_percent: number;
+      /** Currency */
+      currency: string;
+    };
+    /** TokenMeter */
+    TokenMeter: {
+      /** Used */
+      used: number;
+      /** Limit */
+      limit: number | null;
+      /** Included */
+      included: number | null;
+      /**
+       * Estimated Overage Paise
+       * @default 0
+       */
+      estimated_overage_paise: number;
     };
     /** TokenResponse */
     TokenResponse: {
@@ -2854,6 +3504,11 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /**
+       * Is Platform Admin
+       * @default false
+       */
+      is_platform_admin: boolean;
     };
     /** ValidationError */
     ValidationError: {
@@ -2867,6 +3522,15 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** VerifyIn */
+    VerifyIn: {
+      /** Razorpay Order Id */
+      razorpay_order_id: string;
+      /** Razorpay Payment Id */
+      razorpay_payment_id: string;
+      /** Razorpay Signature */
+      razorpay_signature: string;
     };
     /** WorkspaceCreate */
     WorkspaceCreate: {
@@ -6339,6 +7003,505 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Overview"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  plans_api_v1_billing_plans_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlanOut"][];
+        };
+      };
+    };
+  };
+  subscription_api_v1_billing_subscription_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  checkout_api_v1_billing_checkout_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CheckoutOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  verify_api_v1_billing_checkout_verify_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VerifyIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  mock_razorpay_pay_api_v1_billing_mock_razorpay_pay_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MockPayIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  change_api_v1_billing_subscription_change_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChangePlanIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  cancel_api_v1_billing_subscription_cancel_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  resume_api_v1_billing_subscription_resume_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SubscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  invoices_api_v1_billing_invoices_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        cursor?: string | null;
+      };
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Page_InvoiceOut_"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  invoice_api_v1_billing_invoices__invoice_id__get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Org-Id"?: string | null;
+      };
+      path: {
+        invoice_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InvoiceDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  razorpay_webhook_api_v1_billing_webhooks_razorpay_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "x-razorpay-signature"?: string | null;
+        "x-razorpay-event-id"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: string;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  platform_overview_api_v1_billing_platform_overview_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformOverview"];
+        };
+      };
+    };
+  };
+  platform_orgs_api_v1_billing_platform_orgs_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PlatformOrg"][];
+        };
+      };
+    };
+  };
+  platform_assign_api_v1_billing_platform_orgs__org_id__assign_plan_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssignPlanIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  platform_extend_trial_api_v1_billing_platform_orgs__org_id__extend_trial_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExtendTrialIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  platform_simulate_api_v1_billing_platform_orgs__org_id__simulate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SimulateIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: string;
+          };
         };
       };
       /** @description Validation Error */

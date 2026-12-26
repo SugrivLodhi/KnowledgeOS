@@ -16,7 +16,7 @@ import uuid
 from typing import Any
 
 from app.core.jobs import drain_inline_jobs
-from tests.helpers import chat, create_assistant, create_kb, new_conversation, upload
+from tests.helpers import chat, create_assistant, create_kb, new_conversation, pay_for_plan, upload
 
 PUBLIC = {
     ("GET", "/api/v1/health/live"),
@@ -25,6 +25,7 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
+    ("GET", "/api/v1/billing/plans"),  # the price list
 }
 
 # Minimal valid bodies so the request reaches the authorization/lookup step.
@@ -143,6 +144,7 @@ async def _seed_tenant(acc: Any) -> dict[str, str]:
     await drain_inline_jobs()
     inv = await acc.post("/api/v1/orgs/current/invitations", json={"email": "invitee@example.com", "role": "member"})
     assert inv.status_code == 201, inv.text
+    invoice_id = await pay_for_plan(acc, "starter")
     return {
         "workspace_id": str(acc.workspace_id),
         "user_id": str(acc.user_id),
@@ -160,6 +162,8 @@ async def _seed_tenant(acc: Any) -> dict[str, str]:
         "case_id": cases[0]["id"],
         "eval_run_id": run.json()["id"],
         "invitation_id": inv.json()["id"],
+        "invoice_id": invoice_id,
+        "org_id": str(acc.org_id),
     }
 
 

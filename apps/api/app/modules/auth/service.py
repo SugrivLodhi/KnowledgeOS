@@ -19,6 +19,7 @@ from app.core.security import create_access_token, hash_password, hash_token, ne
 from app.core.types import OrgRole, WorkspaceRole
 from app.modules.audit import service as audit
 from app.modules.auth.models import RefreshToken, User
+from app.modules.billing import service as billing
 from app.modules.orgs.models import Organization, OrganizationMembership, OrgQuota
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
 
@@ -59,6 +60,8 @@ async def create_organization(session: AsyncSession, *, owner: User, name: str) 
             requests_per_minute=s.default_requests_per_minute,
         )
     )
+    await session.flush()
+    await billing.start_trial(session, org_id)
     ws = Workspace(org_id=org_id, name="General", description="Default workspace", created_by=owner.id)
     session.add(ws)
     await session.flush()

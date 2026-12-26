@@ -80,7 +80,9 @@ export type OrgCapability =
   | "quotas:manage"
   | "integrations:manage"
   | "evals:manage"
-  | "org:update";
+  | "org:update"
+  | "billing:read"
+  | "billing:manage";
 
 const ROLE_CAPS: Record<OrgRole, OrgCapability[]> = {
   owner: [
@@ -92,6 +94,8 @@ const ROLE_CAPS: Record<OrgRole, OrgCapability[]> = {
     "integrations:manage",
     "evals:manage",
     "org:update",
+    "billing:read",
+    "billing:manage",
   ],
   admin: [
     "members:manage",
@@ -101,6 +105,7 @@ const ROLE_CAPS: Record<OrgRole, OrgCapability[]> = {
     "integrations:manage",
     "evals:manage",
     "org:update",
+    "billing:read",
   ],
   member: ["workspace:create", "evals:manage"],
   viewer: [],

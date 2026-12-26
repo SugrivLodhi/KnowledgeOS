@@ -174,6 +174,24 @@ on the resource's workspace.
 | GET | `/admin/activity?days=` | `members:manage` |
 | GET | `/audit-logs` | `audit:read`; filters `action` (prefix), `resource_type`, `actor_user_id`, `start`, `end`; cursor pagination |
 
+### Billing (simulated Razorpay gateway, see [ADR-0012](adr/0012-billing-mock-razorpay.md))
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/billing/plans` | public (price list) |
+| GET | `/billing/subscription` | `billing:read` (owner, admin); plan, status, period, meters, features |
+| POST | `/billing/checkout` | `billing:manage` (owner); creates an order: `kind` new/upgrade/renewal, GST breakdown, proration credit |
+| POST | `/billing/mock-razorpay/pay` | `billing:manage`; **test mode only**: stands in for the Checkout popup, returns `razorpay_payment_id/order_id/signature` (or a Razorpay-shaped error) and queues the signed webhook |
+| POST | `/billing/checkout/verify` | `billing:manage`; verifies the HMAC signature, then fulfils (idempotent) |
+| POST | `/billing/subscription/change` | `billing:manage`; schedules a downgrade for the period end |
+| POST | `/billing/subscription/cancel`, `/billing/subscription/resume` | `billing:manage` |
+| GET | `/billing/invoices`, `/billing/invoices/{id}` | `billing:read`; cursor pagination |
+| POST | `/billing/webhooks/razorpay` | no user auth: `X-Razorpay-Signature` HMAC over the raw body, `X-Razorpay-Event-Id` for idempotency |
+| GET | `/billing/platform/overview`, `/billing/platform/orgs` | platform admin only (404 for everyone else) |
+| POST | `/billing/platform/orgs/{org_id}/assign-plan`, `/extend-trial`, `/simulate` | platform admin only; `simulate` (renew / fail / end_grace) works with the mock gateway only |
+
+A plan that lacks a feature or capacity answers **402** `plan_upgrade_required` with `plan`,
+`required_plan` and `feature`. The plan's per-period token cap answers 429 `plan_token_limit`.
+
 ## 4. Versioning and compatibility
 
 The prefix carries the major version. Additive changes (new fields, endpoints, event types) are

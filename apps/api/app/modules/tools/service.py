@@ -22,6 +22,7 @@ from app.core.context import TenantCtx
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.core.ssrf import validate_outbound_url
 from app.modules.audit import service as audit
+from app.modules.billing import service as billing
 from app.modules.tools.models import Tool, ToolKind
 from app.modules.tools.schemas import HttpToolCreate, ToolUpdate
 
@@ -38,6 +39,7 @@ async def get_tool(session: AsyncSession, ctx: TenantCtx, tool_id: uuid.UUID) ->
 
 
 async def create_http_tool(session: AsyncSession, ctx: TenantCtx, body: HttpToolCreate) -> Tool:
+    await billing.require_feature(session, ctx.org_id, "integrations")
     try:
         jsonschema.Draft202012Validator.check_schema(body.input_schema)
     except jsonschema.SchemaError as e:

@@ -8,6 +8,7 @@ from typing import Any
 # Importing these modules registers their @job handlers in JOB_HANDLERS.
 import app.modules.admin.maintenance
 import app.modules.agents.service
+import app.modules.billing.service
 import app.modules.chat.context
 import app.modules.evals.service
 import app.modules.ingestion.service  # noqa: F401
@@ -41,3 +42,6 @@ retention_purge = _make_task("maintenance.retention_purge", max_retries=1)
 purge_soft_deleted = _make_task("maintenance.purge_soft_deleted", max_retries=1)
 recover_stalled = _make_task("maintenance.recover_stalled", max_retries=0)
 run_evaluation = _make_task("evals.run", max_retries=0)
+# Webhook delivery is idempotent on the receiving side, so retrying is safe.
+deliver_billing_webhook = _make_task("billing.deliver_webhook", max_retries=3)
+process_billing_renewals = _make_task("billing.process_renewals", max_retries=0)

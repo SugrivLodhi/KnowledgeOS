@@ -32,6 +32,7 @@ celery_app.conf.update(
         "retention-purge-daily": {"task": "maintenance.retention_purge", "schedule": crontab(hour=3, minute=0)},
         "soft-delete-purge-hourly": {"task": "maintenance.purge_soft_deleted", "schedule": crontab(minute=15)},
         "recover-stalled-jobs": {"task": "maintenance.recover_stalled", "schedule": crontab(minute="*/5")},
+        "billing-renewals-hourly": {"task": "billing.process_renewals", "schedule": crontab(minute=5)},
     },
 )
 

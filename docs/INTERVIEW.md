@@ -36,7 +36,7 @@ listeners), the
   * A Next.js frontend.
   * OpenAI's Responses API and Agents SDK, behind a provider abstraction with a deterministic fake provider, so the whole system is tested offline.
 * **Proof it works.**
-  * 198 backend tests at 83% coverage, 53 frontend unit tests and 8 Playwright end-to-end tests.
+  * 212 backend tests at 82% coverage, 59 frontend unit tests and 11 Playwright end-to-end tests.
   * A retrieval-quality gate in CI.
   * A production Docker profile with TLS.
   * Documented, measured performance, including where it falls short.
@@ -208,6 +208,13 @@ teams or customers on one platform, with admins who must control data access, to
     * Usage dashboards by model, assistant, operation and user.
     * Quotas (monthly tokens, requests per minute) and a storage quota setting.
     * Append-only audit log of every mutation.
+11. **Subscription billing (test mode).**
+    * Free / Starter / Business / Enterprise plans with seat, workspace, token and feature limits.
+    * 14-day Business trial for every new organization.
+    * Razorpay's flow (order → checkout → signature check → webhook) with a **simulated** gateway: nothing is charged.
+    * Hourly renewals with overage, failed payments, a 7-day grace period and automatic downgrade.
+    * GST invoices.
+    * A platform-owner console with MRR and revenue.
 
 ---
 
@@ -363,11 +370,13 @@ Use this structure for each: **situation → what I measured → what I changed 
 
 ## 9. Quality and testing
 
-* **Backend:** 198 tests, 83% coverage.
+* **Backend:** 212 tests, 82% coverage.
   * Unit, integration and AI-behaviour tests (RAG, guardrails, agents with a mocked model: tool paths, max turns, timeout, approve/reject, cross-tenant denial).
   * RLS proofs, the authorization sweep and upload fuzzing.
-* **Frontend:** 53 Vitest tests, eslint and type checks, production build.
-* **End to end:** 8 Playwright tests on the full Docker stack. Register → knowledge base → upload → ingestion → cited chat → agent approval → MCP discovery → usage dashboard → audit log.
+* **Frontend:** 59 Vitest tests, eslint and type checks, production build.
+* **End to end:** 11 Playwright tests on the full Docker stack.
+  * Register → knowledge base → upload → ingestion → cited chat → agent approval → MCP discovery → usage dashboard → audit log.
+  * Billing: trial → declined payment → paid → invoice → cancel → resume.
 * **Evaluation gate:** hit@5, MRR and citation validity thresholds fail CI on regression.
 * **Live OpenAI tests:** exist but are opt-in (marked, not run in CI) so unit tests never call a paid API.
 * **Operational checks:** smoke script, worker-outage recovery test, production profile with Caddy TLS validated locally, documented query plans and load numbers.
@@ -376,10 +385,10 @@ Use this structure for each: **situation → what I measured → what I changed 
 
 | Fact | Number |
 |---|---|
-| Backend tests / coverage | 198 / 83% |
-| Frontend unit tests / e2e tests | 53 / 8 |
+| Backend tests / coverage | 212 / 82% |
+| Frontend unit tests / e2e tests | 59 / 11 |
 | Domain modules | ~15 |
-| Architecture decision records | 11 |
+| Architecture decision records | 12 |
 | Code size | ~16k lines Python, ~14k lines TypeScript |
 | Generic vs custom plan (keyword query) | 68 ms vs 16 ms |
 | Hybrid search, single request | 178 → 81 ms |
@@ -404,7 +413,8 @@ Being upfront about these is a strength in an interview.
 * **Live OpenAI tests have not been run** in this environment; quality numbers come from the fake provider, which tests the pipeline, not answer quality.
 * **Guardrail false-positive rate** is unknown without real traffic.
 * **`/metrics` with multiple workers** needs Prometheus multiprocess mode.
-* **Out of scope for v1:** SSO/SAML, billing, OCR for scanned PDFs, external connectors (Drive, Confluence), Kubernetes manifests.
+* **Billing is test mode only.** The Razorpay flow is simulated end to end. A real adapter (Checkout.js, recurring tokens, refunds and disputes) and real GST invoicing are not built.
+* **Out of scope for v1:** SSO/SAML, OCR for scanned PDFs, external connectors (Drive, Confluence), Kubernetes manifests.
 
 ## 12. Likely questions and good answers
 

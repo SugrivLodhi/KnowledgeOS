@@ -106,6 +106,17 @@ erDiagram
 | `audit_logs` | `actor_user_id`, `action` (e.g. `document.upload`), `resource_type`, `resource_id`, `details`, `ip_address`. **The runtime role has no UPDATE/DELETE grant** (append-only) |
 | `evaluation_datasets`, `evaluation_cases`, `evaluation_runs`, `evaluation_results` | Datasets bound to knowledge bases; cases with expected sources/answer/tools; runs with `config`, aggregate `metrics`; per-case `retrieved`, `answer`, `metrics`, `passed` |
 
+### Billing ([ADR-0012](adr/0012-billing-mock-razorpay.md))
+
+| Table | Purpose and key columns |
+|---|---|
+| `subscriptions` | One row per org (PK `org_id`): `plan_code`, `status` (trialing/active/past_due/free), `billing_cycle`, current period, `trial_ends_at`, `cancel_at_period_end`, pending downgrade, `past_due_since`, saved gateway token and label (never card data), `mock_fail_next_charge` (test hook) |
+| `billing_orders` | One per checkout (a Razorpay order): unique `gateway_order_id`, plan, `kind`, subtotal/credit/GST/total in **paise** (bigint), `status` created/attempted/paid, `attempts` |
+| `invoices` | Unique `number` (`KOS-YYYY-NNNNNN` from `invoice_number_seq`), paid/failed, line items, money columns, `billed_to`. The runtime role has **no UPDATE/DELETE** grant |
+| `billing_events` | Webhook idempotency ledger (unique gateway event id). RLS enabled with **no policy**: only the owner role (system session) reads or writes it |
+| `org_quotas` (+3 columns) | `plan_token_cap`, `plan_requests_per_minute`, `plan_period_start`, written when the plan changes |
+| `users.is_platform_admin` | Platform console access, set only from the CLI |
+
 ## 4. Indexes that matter
 
 | Index | Serves |

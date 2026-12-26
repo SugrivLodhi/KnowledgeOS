@@ -54,3 +54,21 @@ async def new_conversation(acc: Any, assistant_id: str) -> str:
     r = await acc.post(f"/api/v1/assistants/{assistant_id}/conversations", json={})
     assert r.status_code == 201, r.text
     return r.json()["id"]
+
+
+async def pay_for_plan(acc: Any, plan: str, cycle: str = "monthly", method: str = "card") -> str:
+    """Full simulated Razorpay checkout (order → pay → verify signature); returns the invoice id."""
+    from app.core.jobs import drain_inline_jobs
+
+    order = await acc.post("/api/v1/billing/checkout", json={"plan_code": plan, "billing_cycle": cycle})
+    assert order.status_code == 200, order.text
+    paid = await acc.post(
+        "/api/v1/billing/mock-razorpay/pay",
+        json={"razorpay_order_id": order.json()["gateway_order_id"], "method": method, "outcome": "success"},
+    )
+    assert paid.status_code == 200, paid.text
+    verified = await acc.post("/api/v1/billing/checkout/verify", json=paid.json())
+    assert verified.status_code == 200, verified.text
+    await drain_inline_jobs()
+    invoices = (await acc.get("/api/v1/billing/invoices")).json()["items"]
+    return str(invoices[0]["id"])

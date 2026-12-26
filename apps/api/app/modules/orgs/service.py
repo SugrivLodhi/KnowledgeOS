@@ -13,6 +13,7 @@ from app.core.security import hash_token, new_opaque_token
 from app.core.types import OrgRole
 from app.modules.audit import service as audit
 from app.modules.auth.models import User
+from app.modules.billing import service as billing
 from app.modules.orgs.models import Invitation, Organization, OrganizationMembership
 from app.modules.orgs.schemas import MemberOut, OrgUpdate
 from app.modules.workspaces.models import WorkspaceMembership
@@ -113,6 +114,7 @@ async def create_invitation(session: AsyncSession, ctx: TenantCtx, email: str, r
     )
     if existing:
         raise ConflictError("User is already a member", code="already_member")
+    await billing.require_seat(session, ctx.org_id)
     raw = new_opaque_token()
     inv = Invitation(
         org_id=ctx.org_id,
@@ -158,6 +160,7 @@ async def accept_invitation(session: AsyncSession, user: UserCtx, raw_token: str
         if inv.email.lower() != user.email.lower():
             raise ValidationFailedError("This invitation was issued to a different email address")
         org_id, role, inv_id = inv.org_id, inv.role, inv.id
+        await billing.require_seat(sys, org_id, include_pending=False)
         inv.accepted_at = utcnow()
     await set_tenant_context(session, org_id=org_id, user_id=user.user_id)
     already = await session.scalar(

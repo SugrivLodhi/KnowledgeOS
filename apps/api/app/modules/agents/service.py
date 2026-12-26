@@ -22,6 +22,7 @@ from app.modules.agents.models import AgentRun, AgentRunStep, ApprovalRequest, A
 from app.modules.assistants.models import Assistant
 from app.modules.assistants.service import require_assistant
 from app.modules.audit import service as audit
+from app.modules.billing import service as billing
 from app.modules.workspaces.access import workspace_role
 
 JOB_EXECUTE = "agents.execute_run"
@@ -88,6 +89,7 @@ async def _execute(run_id: str, org_id: str, resume: bool = False) -> str:
 
 async def start_run(session: AsyncSession, ctx: TenantCtx, turn: Any) -> uuid.UUID:
     """Create a queued run for a chat turn on an agent-mode assistant (message already persisted)."""
+    await billing.require_feature(session, ctx.org_id, "agents")
     run = AgentRun(
         org_id=ctx.org_id,
         assistant_id=turn.assistant.id,

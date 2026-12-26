@@ -59,7 +59,7 @@ evaluation datasets. Domain behavior comes only from configuration (instructions
 
 ## 4. Out of scope for v1
 
-SSO/SAML/OIDC login, billing and payments, OCR for scanned PDFs (a parser can be added through the
+SSO/SAML/OIDC login, live payment processing (billing was added later in **test mode only**, with a simulated Razorpay gateway: [ADR-0012](adr/0012-billing-mock-razorpay.md)), OCR for scanned PDFs (a parser can be added through the
 registry), source connectors beyond upload and URL import (Google Drive, Confluence, …), real-time
 co-editing, Kubernetes manifests, and per-tenant encryption keys.
 

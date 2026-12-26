@@ -46,6 +46,12 @@ class ValidationFailedError(AppError):
     status_code, code, title = 422, "validation_error", "Validation failed"
 
 
+class PaymentRequiredError(AppError):
+    """The organization's plan does not include this feature or has no capacity left."""
+
+    status_code, code, title = 402, "plan_upgrade_required", "Plan upgrade required"
+
+
 class RateLimitedError(AppError):
     status_code, code, title = 429, "rate_limited", "Too many requests"
 

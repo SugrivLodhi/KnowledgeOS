@@ -19,6 +19,7 @@ from app.core.db import utcnow
 from app.core.errors import ConflictError, NotFoundError, UpstreamError
 from app.core.ssrf import validate_outbound_url
 from app.modules.audit import service as audit
+from app.modules.billing import service as billing
 from app.modules.mcp.models import McpServer
 from app.modules.tools.models import Tool, ToolKind
 
@@ -72,6 +73,7 @@ async def list_servers(session: AsyncSession, ctx: TenantCtx) -> list[McpServerO
 
 
 async def create_server(session: AsyncSession, ctx: TenantCtx, body: McpServerCreate) -> McpServerOut:
+    await billing.require_feature(session, ctx.org_id, "integrations")
     validate_outbound_url(str(body.url))
     if await session.scalar(select(func.count()).where(McpServer.name == body.name)):
         raise ConflictError("An MCP server with this name already exists")
@@ -124,6 +126,7 @@ async def delete_server(session: AsyncSession, ctx: TenantCtx, server_id: uuid.U
 async def discover(session: AsyncSession, ctx: TenantCtx, server_id: uuid.UUID) -> list[Tool]:
     from app.modules.mcp.client import discover_tools
 
+    await billing.require_feature(session, ctx.org_id, "integrations")
     s = await get_server(session, ctx, server_id)
     try:
         discovered = await discover_tools(s)

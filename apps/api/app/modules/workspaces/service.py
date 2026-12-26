@@ -11,6 +11,7 @@ from app.core.permissions import WsPerm
 from app.core.types import WorkspaceRole
 from app.modules.audit import service as audit
 from app.modules.auth.models import User
+from app.modules.billing import service as billing
 from app.modules.orgs.models import OrganizationMembership
 from app.modules.workspaces.access import accessible_workspace_roles, require_workspace
 from app.modules.workspaces.models import Workspace, WorkspaceMembership
@@ -31,6 +32,7 @@ async def create_workspace(session: AsyncSession, ctx: TenantCtx, body: Workspac
     dup = await session.scalar(select(func.count()).where(Workspace.org_id == ctx.org_id, Workspace.name == body.name))
     if dup:
         raise ConflictError("A workspace with this name already exists")
+    await billing.require_workspace_slot(session, ctx.org_id)
     ws = Workspace(org_id=ctx.org_id, name=body.name, description=body.description, created_by=ctx.user_id)
     session.add(ws)
     await session.flush()

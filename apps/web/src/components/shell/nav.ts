@@ -3,6 +3,8 @@ import {
   BookOpen,
   Bot,
   Brain,
+  CreditCard,
+  Crown,
   FlaskConical,
   LayoutDashboard,
   MessagesSquare,
@@ -20,6 +22,8 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   requires?: OrgCapability;
+  /** Only for platform owners (users.is_platform_admin), not tied to an organization role. */
+  platformOnly?: boolean;
 }
 
 export const NAV: { section: string; items: NavItem[] }[] = [
@@ -42,7 +46,12 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/evaluations", label: "Evaluations", icon: FlaskConical },
       { href: "/admin", label: "Usage & activity", icon: Activity, requires: "usage:read" },
       { href: "/audit", label: "Audit log", icon: ScrollText, requires: "audit:read" },
+      { href: "/billing", label: "Plan & billing", icon: CreditCard, requires: "billing:read" },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
+  },
+  {
+    section: "Platform",
+    items: [{ href: "/platform", label: "Platform console", icon: Crown, platformOnly: true }],
   },
 ];
