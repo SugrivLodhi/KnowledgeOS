@@ -109,7 +109,15 @@ async def test_rag_eval_run_produces_metrics(account):
     cmp = (await account.get("/api/v1/evals/runs/compare", params={"base": detail["id"], "run": strict["id"]})).json()
     assert "hit_rate_at_k" in cmp["deltas"]
     runs = (await account.get("/api/v1/evals/runs", params={"dataset_id": ds["id"]})).json()
-    assert len(runs) == 2
+    assert len(runs["items"]) == 2 and runs["next_cursor"] is None
+    first = (await account.get("/api/v1/evals/runs", params={"dataset_id": ds["id"], "limit": 1})).json()
+    assert [r["id"] for r in first["items"]] == [runs["items"][0]["id"]] and first["next_cursor"]
+    rest = (
+        await account.get(
+            "/api/v1/evals/runs", params={"dataset_id": ds["id"], "limit": 1, "cursor": first["next_cursor"]}
+        )
+    ).json()
+    assert [r["id"] for r in rest["items"]] == [runs["items"][1]["id"]] and rest["next_cursor"] is None
 
 
 async def test_agent_eval_scores_tool_use(account):

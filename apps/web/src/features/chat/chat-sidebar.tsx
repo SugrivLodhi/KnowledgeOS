@@ -3,18 +3,19 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { useDeferredValue, useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
-import { useConversations } from "@/lib/queries";
+import { useConversationPages } from "@/lib/queries";
 import { cn, formatRelative } from "@/lib/utils";
 
 export function ChatSidebar() {
   const { conversationId } = useParams<{ conversationId?: string }>();
   const [q, setQ] = useState("");
-  const list = useConversations();
-  const items = (list.data?.items ?? []).filter((c) => !q || c.title.toLowerCase().includes(q.toLowerCase()));
+  const search = useDeferredValue(q.trim());
+  const list = useConversationPages(search);
+  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <aside
       className="flex w-full flex-col gap-3 md:w-72 md:shrink-0 md:border-r md:pr-4"
@@ -47,6 +48,17 @@ export function ChatSidebar() {
         ))}
         {list.data && items.length === 0 && (
           <p className="px-3 text-sm text-muted-foreground">No conversations.</p>
+        )}
+        {list.hasNextPage && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mt-1"
+            loading={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            Load more
+          </Button>
         )}
       </nav>
     </aside>

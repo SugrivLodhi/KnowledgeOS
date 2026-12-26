@@ -35,3 +35,13 @@ document-restriction filters, all under the same RLS policies as the rest of the
   * Exact search remains the default.
   * The index is global across tenants, so small KBs filter poorly. Per-KB partial indexes or partitioning are the scale path.
 * Changing the embedding model requires reindexing, which the reindex endpoint and job provide.
+
+## References
+
+* [pgvector (operators, HNSW options, iterative index scans)](https://github.com/pgvector/pgvector)
+* [Malkov & Yashunin, *Efficient and robust approximate nearest neighbor search using HNSW graphs*](https://arxiv.org/abs/1603.09320)
+* [PostgreSQL 16: full text search](https://www.postgresql.org/docs/16/textsearch.html)
+* [Cormack et al., *Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods*](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf)
+* [OpenAI: embeddings guide](https://platform.openai.com/docs/guides/embeddings)
+* [PostgreSQL 16: PREPARE and generic vs custom plans](https://www.postgresql.org/docs/16/sql-prepare.html)
+* [PostgreSQL 16: planner settings (plan_cache_mode, enable_*)](https://www.postgresql.org/docs/16/runtime-config-query.html)

@@ -25,3 +25,11 @@ responses and mature migrations.
 * Async code must avoid blocking calls. Parsing PDF and DOCX is CPU-bound and runs in workers,
   never on the request path.
 * FastAPI 0.168 includes routers lazily, so tooling enumerates routes through `app.openapi()`.
+
+## References
+
+* [FastAPI documentation](https://fastapi.tiangolo.com/)
+* [SQLAlchemy 2.0: asyncio extension](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
+* [Alembic documentation](https://alembic.sqlalchemy.org/)
+* [Pydantic documentation](https://docs.pydantic.dev/latest/)
+* [asyncpg documentation](https://magicstack.github.io/asyncpg/current/)

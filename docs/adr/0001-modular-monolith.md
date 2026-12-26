@@ -29,3 +29,8 @@ record and its audit entry).
 * Workers scale independently through Celery queues (`ingestion`, `agents`, `evals`, `default`).
 * A hot domain (for example ingestion) can later move into its own service along its service
   interface.
+
+## References
+
+* [Martin Fowler, *MonolithFirst*](https://martinfowler.com/bliki/MonolithFirst.html)
+* [import-linter (module boundary contracts)](https://import-linter.readthedocs.io/)

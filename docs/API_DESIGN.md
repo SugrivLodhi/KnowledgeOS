@@ -14,7 +14,7 @@ from it (`npm run gen:api`).
 | Content type | JSON (`application/json`), except uploads (`multipart/form-data`) and streams (`text/event-stream`) |
 | IDs | UUIDs |
 | Timestamps | ISO-8601 UTC |
-| Pagination | Cursor (keyset over `created_at, id`): `?limit=&cursor=` → `{"items": [...], "next_cursor": "…" \| null}` |
+| Pagination | Cursor (keyset over `created_at, id`): `?limit=&cursor=` → `{"items": [...], "next_cursor": "…" \| null}`. Paginated: documents, conversations, agent runs, audit logs, memory, evaluation runs (chunks use `offset`). Configuration lists bounded by org setup (workspaces, members, knowledge bases, assistants, tools, MCP servers, datasets, cases) return complete arrays |
 | Status codes | `201` create, `202` accepted for async work (evaluation runs), `204` delete, `401` unauthenticated, `403` authenticated but lacking a permission in this tenant, `404` not found **or not visible** (cross-tenant ids are indistinguishable from missing ones), `409` conflict, `413` too large, `422` validation, `429` rate limit or quota, `502` upstream (MCP/HTTP tool) failure |
 | Rate limits | Sliding window in Redis: per user (`RATE_LIMIT_PER_MINUTE_USER`, default 120), per IP on auth endpoints (`RATE_LIMIT_PER_MINUTE_AUTH`, 20), and per-organization RPM and monthly tokens from `org_quotas` before every model call |
 | Idempotency | Re-uploading identical content to a KB is a no-op that returns the existing document; ingestion retries are safe |
@@ -149,7 +149,7 @@ on the resource's workspace.
 ### Memory
 | Method | Path | Notes |
 |---|---|---|
-| GET, POST | `/memory` | Own memories (RLS-enforced per user) |
+| GET, POST | `/memory` | Own memories (RLS-enforced per user); GET is cursor-paginated |
 | DELETE | `/memory` | Delete all own memories (optionally `?assistant_id=`) |
 | DELETE | `/memory/{memory_id}` | Delete one |
 
@@ -161,7 +161,7 @@ on the resource's workspace.
 | GET, POST | `/evals/datasets/{dataset_id}/cases` | `evals:read` / `evals:manage` (bulk) |
 | DELETE | `/evals/datasets/{dataset_id}/cases/{case_id}` | `evals:manage` |
 | POST | `/evals/datasets/{dataset_id}/runs` | `evals:manage`; **202**, runs on a worker |
-| GET | `/evals/runs` | `?dataset_id=` |
+| GET | `/evals/runs` | `?dataset_id=`; cursor-paginated, newest first |
 | GET | `/evals/runs/compare?base=&run=` | Metric deltas and regressions |
 | GET | `/evals/runs/{run_id}` | Aggregate and per-case results |
 
@@ -179,3 +179,10 @@ on the resource's workspace.
 The prefix carries the major version. Additive changes (new fields, endpoints, event types) are
 non-breaking, and clients must ignore unknown SSE events and fields. Breaking changes would ship
 under `/api/v2` alongside v1.
+
+## References
+
+* [FastAPI](https://fastapi.tiangolo.com/)
+* [Pydantic](https://docs.pydantic.dev/latest/)
+* [WHATWG: server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+* [sse-starlette](https://github.com/sysid/sse-starlette)

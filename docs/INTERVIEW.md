@@ -35,7 +35,7 @@ engineering decisions behind it. Read it top to bottom once. Then use the short 
   * A Next.js frontend.
   * OpenAI's Responses API and Agents SDK, behind a provider abstraction with a deterministic fake provider, so the whole system is tested offline.
 * **Proof it works.**
-  * 194 backend tests at 83% coverage, 51 frontend unit tests and 8 Playwright end-to-end tests.
+  * 198 backend tests at 83% coverage, 53 frontend unit tests and 8 Playwright end-to-end tests.
   * A retrieval-quality gate in CI.
   * A production Docker profile with TLS.
   * Documented, measured performance, including where it falls short.
@@ -269,10 +269,10 @@ Use this structure for each: **situation → what I measured → what I changed 
 
 ## 9. Quality and testing
 
-* **Backend:** 194 tests, 83% coverage.
+* **Backend:** 198 tests, 83% coverage.
   * Unit, integration and AI-behaviour tests (RAG, guardrails, agents with a mocked model: tool paths, max turns, timeout, approve/reject, cross-tenant denial).
   * RLS proofs, the authorization sweep and upload fuzzing.
-* **Frontend:** 51 Vitest tests, eslint and type checks, production build.
+* **Frontend:** 53 Vitest tests, eslint and type checks, production build.
 * **End to end:** 8 Playwright tests on the full Docker stack. Register → knowledge base → upload → ingestion → cited chat → agent approval → MCP discovery → usage dashboard → audit log.
 * **Evaluation gate:** hit@5, MRR and citation validity thresholds fail CI on regression.
 * **Live OpenAI tests:** exist but are opt-in (marked, not run in CI) so unit tests never call a paid API.
@@ -282,8 +282,8 @@ Use this structure for each: **situation → what I measured → what I changed 
 
 | Fact | Number |
 |---|---|
-| Backend tests / coverage | 194 / 83% |
-| Frontend unit tests / e2e tests | 51 / 8 |
+| Backend tests / coverage | 198 / 83% |
+| Frontend unit tests / e2e tests | 53 / 8 |
 | Domain modules | ~15 |
 | Architecture decision records | 11 |
 | Code size | ~16k lines Python, ~14k lines TypeScript |

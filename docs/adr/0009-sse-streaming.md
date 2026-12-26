@@ -24,3 +24,10 @@ in workers, not in the request that watches them, and a browser may disconnect a
 * Works through ordinary HTTP proxies and the Next.js rewrite. The client parses with `fetch`
   streaming, so Authorization headers can be sent, which `EventSource` cannot do.
 * Run streams outlive the request, so a page reload or a worker handover does not lose events.
+
+## References
+
+* [WHATWG HTML standard: server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+* [MDN: server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)
+* [sse-starlette](https://github.com/sysid/sse-starlette)
+* [OpenAI: streaming responses](https://platform.openai.com/docs/guides/streaming-responses)

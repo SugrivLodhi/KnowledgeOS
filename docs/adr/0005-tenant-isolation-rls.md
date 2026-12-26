@@ -34,3 +34,9 @@ Defense in depth, with two independent layers:
   * the authz sweep checks every route with foreign ids.
 * RLS predicates show up as index conditions in query plans, so isolation adds no measurable cost.
 * Every new table must add `org_id` and a policy, and the migration template does this.
+
+## References
+
+* [PostgreSQL 16: row security policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
+* [PostgreSQL 16: CREATE POLICY](https://www.postgresql.org/docs/16/sql-createpolicy.html)
+* [PostgreSQL 16: set_config / current_setting](https://www.postgresql.org/docs/16/functions-admin.html)

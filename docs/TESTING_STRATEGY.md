@@ -82,3 +82,10 @@ On Windows, start Vitest from a path with an upper-case drive letter (`C:\...`).
 ## Current status
 
 See [PROGRESS.md](PROGRESS.md) for the latest counts and coverage.
+
+## References
+
+* [pytest](https://docs.pytest.org/)
+* [Vitest](https://vitest.dev/)
+* [Playwright](https://playwright.dev/)
+* [OpenAI Agents SDK (models and testing with a custom model provider)](https://openai.github.io/openai-agents-python/)

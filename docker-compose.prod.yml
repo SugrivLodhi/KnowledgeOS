@@ -67,6 +67,7 @@ services:
 
   api:
     <<: *restart
+    pull_policy: missing   # use the published image (dev forbids pulls)
     ports: !reset []
     env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
@@ -75,6 +76,7 @@ services:
 
   worker:
     <<: *restart
+    pull_policy: missing   # use the published image (dev forbids pulls)
     env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO",
@@ -82,6 +84,7 @@ services:
 
   beat:
     <<: *restart
+    pull_policy: missing   # use the published image (dev forbids pulls)
     env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
 

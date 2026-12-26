@@ -165,3 +165,11 @@ Each purge runs in bounded batches and writes an audit entry per affected tenant
 Logical (`pg_dump -Fc`) or physical (WAL archiving / managed PITR) backups of Postgres, plus object
 storage versioning or replication. Chunks and embeddings can be regenerated from originals with
 re-index, but restoring them from backup avoids re-embedding cost. See [DEPLOYMENT.md](DEPLOYMENT.md#backups).
+
+## References
+
+* [PostgreSQL 16 documentation: row security](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
+* [PostgreSQL 16: full text search](https://www.postgresql.org/docs/16/textsearch.html)
+* [pgvector](https://github.com/pgvector/pgvector)
+* [SQLAlchemy 2.0 asyncio](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
+* [Alembic](https://alembic.sqlalchemy.org/)

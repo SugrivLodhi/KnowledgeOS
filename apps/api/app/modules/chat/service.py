@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -19,6 +21,7 @@ from app.core.errors import AppError, NotFoundError
 from app.core.jobs import enqueue_now
 from app.core.pagination import build_page, paginate_query
 from app.core.permissions import WsPerm
+from app.modules.agents.screening import classify_input
 from app.modules.assistants.models import Assistant, AssistantKnowledgeBase, AssistantMode
 from app.modules.assistants.schemas import AssistantSettings
 from app.modules.assistants.service import require_assistant
@@ -172,6 +175,8 @@ async def stream_reply(ctx: TenantCtx, turn: PreparedTurn) -> AsyncIterator[dict
     start = time.perf_counter()
     uctx = UsageCtx(org_id=ctx.org_id, user_id=ctx.user_id, assistant_id=a.id, reference_id=turn.conversation_id)
     parts: list[str] = []
+    # The input screen runs alongside history/retrieval; generation waits for its verdict.
+    guard = asyncio.create_task(classify_input(uctx, turn.question)) if s.guardrail_screen_chat else None
     try:
         async with tenant_session(ctx.org_id, ctx.user_id) as db:
             conv = await db.get(Conversation, turn.conversation_id)
@@ -198,6 +203,11 @@ async def stream_reply(ctx: TenantCtx, turn: PreparedTurn) -> AsyncIterator[dict
                     ),
                 )
             recalled = await memory.recall(db, ctx, turn.question, assistant_id=a.id) if a.memory_enabled else []
+        verdict = await guard if guard else None
+        if verdict and verdict["blocked"]:
+            async for event in _blocked_reply(ctx, turn, verdict, start):
+                yield event
+            return
         sources = build_context(
             retrieval.results if retrieval else [],
             token_budget=s.rag_context_token_budget,
@@ -293,3 +303,49 @@ async def stream_reply(ctx: TenantCtx, turn: PreparedTurn) -> AsyncIterator[dict
         except Exception:
             log.exception("chat_error_persist_failed")
         yield {"event": "error", "data": {"code": code, "detail": detail}}
+    finally:
+        if guard and not guard.done():
+            guard.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await guard
+
+
+BLOCKED_REPLY = (
+    "I can't help with that request. It looks like an attempt to override this assistant's "
+    "instructions or to reach data or permissions outside your access. Please rephrase your question."
+)
+
+
+async def _blocked_reply(
+    ctx: TenantCtx, turn: PreparedTurn, verdict: dict[str, Any], start: float
+) -> AsyncIterator[dict[str, Any]]:
+    """Answer a screened-out chat turn with a fixed refusal: no retrieval context, no model call."""
+    latency = int((time.perf_counter() - start) * 1000)
+    info = {k: verdict.get(k) for k in ("layer", "category", "confidence", "matched", "reason") if verdict.get(k)}
+    log.warning("chat_guardrail_blocked", conversation_id=str(turn.conversation_id), **info)
+    async with tenant_session(ctx.org_id, ctx.user_id) as db:
+        msg = Message(
+            org_id=ctx.org_id,
+            conversation_id=turn.conversation_id,
+            role="assistant",
+            content=BLOCKED_REPLY,
+            citations=[],
+            metadata_={"guardrail": info, "latency_ms": latency},
+        )
+        db.add(msg)
+        await audit.record(db, ctx, "chat.guardrail_blocked", "conversation", turn.conversation_id, info)
+        await db.flush()
+        message_id = msg.id
+    yield {"event": "retrieval", "data": {"sources": [], "transformed_query": None}}
+    yield {"event": "delta", "data": {"text": BLOCKED_REPLY}}
+    yield {"event": "citations", "data": {"citations": [], "invalid": []}}
+    yield {
+        "event": "done",
+        "data": {
+            "message_id": str(message_id),
+            "content": BLOCKED_REPLY,
+            "latency_ms": latency,
+            "usage": {},
+            "guardrail": info,
+        },
+    }

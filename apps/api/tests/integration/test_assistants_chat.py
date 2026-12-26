@@ -101,8 +101,8 @@ async def test_memory_crud_and_recall(account, other_account):
     )
     assert r.status_code == 201
     mem_id = r.json()["id"]
-    assert len((await account.get("/api/v1/memory")).json()) == 1
-    assert (await other_account.get("/api/v1/memory")).json() == []
+    assert len((await account.get("/api/v1/memory")).json()["items"]) == 1
+    assert (await other_account.get("/api/v1/memory")).json() == {"items": [], "next_cursor": None}
     assert (await other_account.delete(f"/api/v1/memory/{mem_id}")).status_code == 404
 
     a = await create_assistant(account, memory_enabled=True)

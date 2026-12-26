@@ -1,4 +1,6 @@
 name: knowledgeos
+# Images: ${IMAGE_REGISTRY}knowledgeos-{api,web,mcp-utilities}:${IMAGE_TAG}. Locally both are unset
+# (local builds); the release workflow publishes to ghcr.io/<owner>/ and deploys by tag.
 
 x-api-env: &api-env
   ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -64,7 +66,7 @@ services:
       retries: 30
 
   migrate:
-    image: knowledgeos-api:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-}knowledgeos-api:${IMAGE_TAG:-local}
     build: { context: ./apps/api, dockerfile: Dockerfile }
     # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
     # environment below wins for container-specific values (database, Redis, S3 URLs).
@@ -75,7 +77,7 @@ services:
       postgres: { condition: service_healthy }
 
   api:
-    image: knowledgeos-api:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-}knowledgeos-api:${IMAGE_TAG:-local}
     pull_policy: never
     # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
     # environment below wins for container-specific values (database, Redis, S3 URLs).
@@ -94,7 +96,7 @@ services:
       retries: 12
 
   worker:
-    image: knowledgeos-api:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-}knowledgeos-api:${IMAGE_TAG:-local}
     pull_policy: never
     # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
     # environment below wins for container-specific values (database, Redis, S3 URLs).
@@ -107,7 +109,7 @@ services:
       s3: { condition: service_healthy }
 
   beat:
-    image: knowledgeos-api:${IMAGE_TAG:-local}
+    image: ${IMAGE_REGISTRY:-}knowledgeos-api:${IMAGE_TAG:-local}
     pull_policy: never
     # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
     # environment below wins for container-specific values (database, Redis, S3 URLs).
@@ -118,12 +120,14 @@ services:
       redis: { condition: service_healthy }
 
   mcp-utilities:
+    image: ${IMAGE_REGISTRY:-}knowledgeos-mcp-utilities:${IMAGE_TAG:-local}
     build: { context: ./apps/mcp-utilities, dockerfile: Dockerfile }
     environment:
       MCP_AUTH_TOKEN: ${MCP_UTILITIES_TOKEN:-dev-mcp-token}
     ports: ["127.0.0.1:8765:8765"]
 
   web:
+    image: ${IMAGE_REGISTRY:-}knowledgeos-web:${IMAGE_TAG:-local}
     build:
       context: ./apps/web
       dockerfile: Dockerfile

@@ -1,7 +1,7 @@
 "use client";
 
 /** Shared TanStack Query hooks. Query keys are scoped by org so switching tenants never shows stale data. */
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { useAuth, useCurrentWorkspace } from "./auth";
 import type {
@@ -103,6 +103,21 @@ export function useConversations(assistantId?: string) {
   });
 }
 
+/** Conversation list for the chat sidebar: server-side title search, loaded page by page. */
+export function useConversationPages(q: string) {
+  const org = useOrgKey();
+  return useInfiniteQuery({
+    queryKey: [org, "conversations", "pages", q],
+    queryFn: ({ pageParam }) =>
+      api<Page<Conversation>>("/conversations", {
+        query: { q: q || undefined, cursor: pageParam, limit: 30 },
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useConversation(id: string) {
   const org = useOrgKey();
   return useQuery({
@@ -111,11 +126,13 @@ export function useConversation(id: string) {
   });
 }
 
-export function useAgentRuns(status?: string) {
+export function useAgentRuns(status?: string, cursor?: string | null) {
   const org = useOrgKey();
   return useQuery({
-    queryKey: [org, "agent-runs", status ?? "all"],
-    queryFn: () => api<Page<AgentRun>>("/agent-runs", { query: { status, limit: 100 } }),
+    queryKey: [org, "agent-runs", status ?? "all", cursor ?? null],
+    queryFn: () =>
+      api<Page<AgentRun>>("/agent-runs", { query: { status, cursor: cursor ?? undefined, limit: 25 } }),
+    placeholderData: keepPreviousData,
     refetchInterval: 5000,
   });
 }

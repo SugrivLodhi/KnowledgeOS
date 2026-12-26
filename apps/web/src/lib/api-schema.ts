@@ -976,7 +976,7 @@ export interface paths {
     };
     /**
      * List Memory
-     * @description Your long-term memory records (private to you).
+     * @description Your long-term memory records (private to you), newest first.
      */
     get: operations["list_memory_api_v1_memory_get"];
     put?: never;
@@ -2370,10 +2370,10 @@ export interface components {
       /** Next Cursor */
       next_cursor?: string | null;
     };
-    /** Page[RunOut] */
-    Page_RunOut_: {
+    /** Page[MemoryOut] */
+    Page_MemoryOut_: {
       /** Items */
-      items: components["schemas"]["app__modules__agents__service__RunOut"][];
+      items: components["schemas"]["MemoryOut"][];
       /** Next Cursor */
       next_cursor?: string | null;
     };
@@ -2934,6 +2934,20 @@ export interface components {
       name?: string | null;
       /** Description */
       description?: string | null;
+    };
+    /** Page[RunOut] */
+    app__core__pagination__Page_RunOut___1: {
+      /** Items */
+      items: components["schemas"]["app__modules__agents__service__RunOut"][];
+      /** Next Cursor */
+      next_cursor?: string | null;
+    };
+    /** Page[RunOut] */
+    app__core__pagination__Page_RunOut___2: {
+      /** Items */
+      items: components["schemas"]["app__modules__evals__schemas__RunOut"][];
+      /** Next Cursor */
+      next_cursor?: string | null;
     };
     /** RunDetail */
     app__modules__agents__service__RunDetail: {
@@ -5176,7 +5190,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Page_RunOut_"];
+          "application/json": components["schemas"]["app__core__pagination__Page_RunOut___1"];
         };
       };
       /** @description Validation Error */
@@ -5633,7 +5647,10 @@ export interface operations {
   };
   list_memory_api_v1_memory_get: {
     parameters: {
-      query?: never;
+      query?: {
+        limit?: number;
+        cursor?: string | null;
+      };
       header?: {
         "X-Org-Id"?: string | null;
       };
@@ -5648,7 +5665,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["MemoryOut"][];
+          "application/json": components["schemas"]["Page_MemoryOut_"];
         };
       };
       /** @description Validation Error */
@@ -6034,6 +6051,8 @@ export interface operations {
     parameters: {
       query?: {
         dataset_id?: string | null;
+        limit?: number;
+        cursor?: string | null;
       };
       header?: {
         "X-Org-Id"?: string | null;
@@ -6049,7 +6068,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["app__modules__evals__schemas__RunOut"][];
+          "application/json": components["schemas"]["app__core__pagination__Page_RunOut___2"];
         };
       };
       /** @description Validation Error */

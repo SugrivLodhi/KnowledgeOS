@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FlaskConical, Play, Plus, Trash2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Pager, useCursorPages } from "@/components/ui/pager";
 import {
   EmptyState,
   ErrorState,
@@ -23,7 +24,15 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useAssistants, useKnowledgeBases, useOrgKey } from "@/lib/queries";
-import type { EvalCase, EvalCaseIn, EvalDataset, EvalRun, EvalRunConfig, EvalRunDetail } from "@/lib/types";
+import type {
+  EvalCase,
+  EvalCaseIn,
+  EvalDataset,
+  EvalRun,
+  EvalRunConfig,
+  EvalRunDetail,
+  Page,
+} from "@/lib/types";
 import { formatDate, formatRelative } from "@/lib/utils";
 
 export const METRIC_LABELS: Record<string, string> = {
@@ -95,13 +104,17 @@ function useDatasets() {
   const org = useOrgKey();
   return useQuery({ queryKey: [org, "eval-datasets"], queryFn: () => api<EvalDataset[]>("/evals/datasets") });
 }
-function useRuns(datasetId?: string) {
+function useRuns(datasetId?: string, cursor?: string | null, limit = 20) {
   const org = useOrgKey();
   return useQuery({
-    queryKey: [org, "eval-runs", datasetId ?? "all"],
-    queryFn: () => api<EvalRun[]>("/evals/runs", { query: { dataset_id: datasetId } }),
+    queryKey: [org, "eval-runs", datasetId ?? "all", cursor ?? null, limit],
+    queryFn: () =>
+      api<Page<EvalRun>>("/evals/runs", {
+        query: { dataset_id: datasetId, cursor: cursor ?? undefined, limit },
+      }),
+    placeholderData: keepPreviousData,
     refetchInterval: (q) =>
-      q.state.data?.some((r) => r.status === "queued" || r.status === "running") ? 2000 : false,
+      q.state.data?.items.some((r) => r.status === "queued" || r.status === "running") ? 2000 : false,
   });
 }
 
@@ -326,13 +339,13 @@ export function EvaluationsView() {
           </Link>
         ))}
       </div>
-      {!!runs.data?.length && (
+      {!!runs.data?.items.length && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Recent runs</CardTitle>
           </CardHeader>
           <CardContent>
-            <RunsTable runs={runs.data.slice(0, 20)} datasets={datasets.data} />
+            <RunsTable runs={runs.data.items} datasets={datasets.data} />
           </CardContent>
         </Card>
       )}
@@ -552,7 +565,10 @@ export function DatasetView() {
     queryKey: [org, "eval-cases", datasetId],
     queryFn: () => api<EvalCase[]>(`/evals/datasets/${datasetId}/cases`),
   });
-  const runs = useRuns(datasetId);
+  const runPages = useCursorPages();
+  const runs = useRuns(datasetId, runPages.cursor);
+  // "Compare latest two" always uses the newest runs, whatever page is shown.
+  const latest = useRuns(datasetId, null);
   const delCase = useMutation({
     mutationFn: (id: string) => api(`/evals/datasets/${datasetId}/cases/${id}`, { method: "DELETE" }),
     onSuccess: () => {
@@ -570,7 +586,7 @@ export function DatasetView() {
   if (ds.isError) return <ErrorState error={ds.error} />;
   if (!ds.data) return <PageSkeleton />;
   const manage = can("evals:manage");
-  const completed = runs.data?.filter((r) => r.status === "completed") ?? [];
+  const completed = latest.data?.items.filter((r) => r.status === "completed") ?? [];
   return (
     <>
       <PageHeader
@@ -606,8 +622,11 @@ export function DatasetView() {
             )}
           </CardHeader>
           <CardContent>
-            {runs.data?.length ? (
-              <RunsTable runs={runs.data} />
+            {runs.data?.items.length ? (
+              <div className="grid gap-3">
+                <RunsTable runs={runs.data.items} />
+                <Pager pages={runPages} nextCursor={runs.data.next_cursor} />
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">No runs yet.</p>
             )}

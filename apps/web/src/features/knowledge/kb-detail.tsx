@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Pager, useCursorPages } from "@/components/ui/pager";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageHeader, PageSkeleton } from "@/components/ui/feedback";
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -26,8 +27,8 @@ function DocumentsTable({ kbId }: { kbId: string }) {
   const org = useOrgKey();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
-  const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const cursor = cursors[cursors.length - 1];
+  const pages = useCursorPages();
+  const cursor = pages.cursor;
   const docs = useQuery({
     queryKey: [org, "documents", kbId, q, status, cursor],
     queryFn: () =>
@@ -45,7 +46,7 @@ function DocumentsTable({ kbId }: { kbId: string }) {
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
-            setCursors([null]);
+            pages.reset();
           }}
           className="max-w-xs"
           aria-label="Search documents"
@@ -54,7 +55,7 @@ function DocumentsTable({ kbId }: { kbId: string }) {
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
-            setCursors([null]);
+            pages.reset();
           }}
           className="w-40"
           aria-label="Filter by status"
@@ -112,24 +113,7 @@ function DocumentsTable({ kbId }: { kbId: string }) {
           </TBody>
         </Table>
       )}
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={cursors.length <= 1}
-          onClick={() => setCursors((c) => c.slice(0, -1))}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!docs.data?.next_cursor}
-          onClick={() => setCursors((c) => [...c, docs.data!.next_cursor!])}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager pages={pages} nextCursor={docs.data?.next_cursor} />
     </div>
   );
 }

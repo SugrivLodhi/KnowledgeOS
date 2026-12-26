@@ -28,3 +28,11 @@ exposing every discovered tool to every assistant automatically.
   unassigned tools are never exposed.
 * Schema changes on a remote server show up at the next discovery. Already-enabled tools keep their
   state.
+
+## References
+
+* [Model Context Protocol specification](https://modelcontextprotocol.io/specification)
+* [MCP: transports (streamable HTTP)](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)
+* [Agents SDK: MCP servers and tool filtering](https://openai.github.io/openai-agents-python/mcp/)
+* [OWASP: SSRF prevention cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+* [cryptography: Fernet (secrets at rest)](https://cryptography.io/en/latest/fernet/)

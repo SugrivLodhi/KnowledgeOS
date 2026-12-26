@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-25. A phase is marked **Done** only when its acceptance criteria from
+Last updated: 2026-12-26. A phase is marked **Done** only when its acceptance criteria from
 [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) are met and verified. Anything not verified
 in this environment is listed under *Known gaps*, not claimed.
 
@@ -8,15 +8,16 @@ in this environment is listed under *Known gaps*, not claimed.
 
 | Check | Result |
 |---|---|
-| Backend lint / format / types / import contracts | ruff clean, format clean (170 files), mypy clean (129 files), 2 contracts kept |
-| Backend tests | **194 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %** |
+| Backend lint / format / types / import contracts | ruff clean, format clean (172 files), mypy clean (130 files), 2 contracts kept |
+| Backend tests | **198 passed**, 4 deselected (live OpenAI, opt-in), coverage **83 %**. On 2026-12-26 one of three full runs had a single failure that did not reproduce, and its test name was not captured; the next two runs were green |
 | Flakiness check | 7 consecutive full-suite runs green after the teardown fix. An 8th run was invalidated by an overlapping manual run, and the final gate run above was green |
 | Eval regression gate (fake provider) | passed: hit@5 1.00, MRR 0.975, citation validity 1.00, faithfulness 1.00 (thresholds 0.8 / 0.6 / 0.95) |
-| Frontend | eslint clean, tsc clean, Vitest **51 passed**, `next build` OK (inside the web image build) |
+| Frontend | eslint clean, tsc clean, Vitest **53 passed**, `next build` OK (inside the web image build) |
 | End-to-end (Playwright, Compose stack, fake provider) | **8 passed** |
 | Smoke script vs. dev stack | passed |
 | Production profile (Caddy TLS, no exposed datastores) | validated locally: all services healthy, HTTPS 200 with HSTS, HTTP→HTTPS 308, smoke passed over HTTPS |
 | Secret scan (gitleaks, full history) | no leaks |
+| Workflows (actionlint) | `ci.yml` and `release.yml` clean. Neither has run on GitHub (no remote) |
 | Performance | documented in [PERFORMANCE.md](PERFORMANCE.md) (300 docs / 6,216 chunks) |
 
 ## Phases
@@ -44,12 +45,14 @@ in this environment is listed under *Known gaps*, not claimed.
    against a mocked HTTP transport, and `tests/live` (4 tests) is ready but has **not been run**.
    Model names in settings (`gpt-5.6-luna`, `gpt-5.4-mini`) must be checked against your account
    before production.
-2. **CI workflow not executed on GitHub.** The repository has no remote. The workflow YAML is
-   validated, and every step was run locally, but not in Actions.
+2. **CI/CD workflows not executed on GitHub.** The repository has no remote.
+   * `ci.yml`: every step was run locally.
+   * `release.yml` (publish images to GHCR, then deploy over SSH on version tags): passes actionlint, and its remote token handling was simulated locally.
+   * Neither workflow has run in Actions, and the deploy has never targeted a real host.
 3. **Model guardrail tested only with simulated verdicts.** The layered input guardrail (patterns
    plus a fast-model classifier) is covered by 8 tests with a patched offline verdict. The real
    classifier prompt has not been run against OpenAI, and its false-positive rate is unknown.
-   Plain chat mode is not screened.
+   The screen covers agent runs and chat-mode turns (4 chat tests).
 4. **Single agent.** Specialist handoffs (planned for compare/extract) are not built; tools cover
    the workflow ([ADR-0008](adr/0008-agents-sdk-scope.md)).
 5. **Partial pricing table.** Built-in prices cover the embedding models and the GPT-4.1 family

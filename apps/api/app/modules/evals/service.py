@@ -26,6 +26,7 @@ from app.core.context import TenantCtx
 from app.core.db import tenant_session, utcnow
 from app.core.errors import NotFoundError, ValidationFailedError
 from app.core.jobs import enqueue, job
+from app.core.pagination import build_page, paginate_query
 from app.core.types import OrgRole
 from app.modules.agents.models import AgentRun, AgentRunStep, RunStatus
 from app.modules.assistants.models import Assistant, AssistantKnowledgeBase, AssistantMode
@@ -185,12 +186,21 @@ async def _require_run(session: AsyncSession, ctx: TenantCtx, run_id: uuid.UUID)
     return run
 
 
-async def list_runs(session: AsyncSession, ctx: TenantCtx, dataset_id: uuid.UUID | None = None) -> list[RunOut]:
+async def list_runs(
+    session: AsyncSession,
+    ctx: TenantCtx,
+    dataset_id: uuid.UUID | None = None,
+    *,
+    limit: int = 25,
+    cursor: str | None = None,
+) -> tuple[list[RunOut], str | None]:
+    """Newest first, keyset-paginated."""
     stmt = select(EvaluationRun).where(EvaluationRun.org_id == ctx.org_id)
     if dataset_id:
         stmt = stmt.where(EvaluationRun.dataset_id == dataset_id)
-    rows = (await session.execute(stmt.order_by(EvaluationRun.created_at.desc()).limit(200))).scalars()
-    return [RunOut.model_validate(r) for r in rows]
+    rows = list((await session.execute(paginate_query(stmt, EvaluationRun, limit=limit, cursor=cursor))).scalars())
+    page, nxt = build_page(rows, limit)
+    return [RunOut.model_validate(r) for r in page], nxt
 
 
 async def get_run(session: AsyncSession, ctx: TenantCtx, run_id: uuid.UUID) -> RunDetail:

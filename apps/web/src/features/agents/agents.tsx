@@ -7,6 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Pager, useCursorPages } from "@/components/ui/pager";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   EmptyState,
@@ -31,7 +32,8 @@ function duration(start: string | null, end: string | null): string {
 
 export function AgentRunsView() {
   const [status, setStatus] = useState("");
-  const runs = useAgentRuns(status || undefined);
+  const pages = useCursorPages();
+  const runs = useAgentRuns(status || undefined, pages.cursor);
   const assistants = useAssistants();
   const names = new Map(assistants.data?.map((a) => [a.id, a.name]));
   return (
@@ -42,7 +44,10 @@ export function AgentRunsView() {
         actions={
           <NativeSelect
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              pages.reset();
+            }}
             className="w-48"
             aria-label="Filter by status"
           >
@@ -95,6 +100,7 @@ export function AgentRunsView() {
           </TBody>
         </Table>
       )}
+      <Pager pages={pages} nextCursor={runs.data?.next_cursor} className="mt-3 flex justify-end gap-2" />
     </>
   );
 }

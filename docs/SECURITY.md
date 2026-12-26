@@ -132,7 +132,8 @@ production profile only the TLS proxy publishes ports.
 
 * The model classifier has been tested only with a simulated verdict (no API key in this
   environment). Measure its false-positive rate on real traffic before tightening
-  `GUARDRAIL_BLOCK_THRESHOLD`. Plain chat mode (no tools) is not screened by it.
+  `GUARDRAIL_BLOCK_THRESHOLD`. The screen covers agent runs and chat-mode turns
+  (`GUARDRAIL_SCREEN_CHAT`); a false positive in chat shows the user a refusal.
 * No per-tenant encryption keys and no key rotation tooling for `ENCRYPTION_KEY`.
 * No SSO/MFA in v1. Put the deployment behind an identity-aware proxy if MFA is required.
 * `/metrics` is unauthenticated by design and must stay on the internal network (it is not routed
@@ -143,3 +144,15 @@ production profile only the TLS proxy publishes ports.
 ## 11. Reporting
 
 Report vulnerabilities privately to the maintainers; do not open public issues for security bugs.
+
+## References
+
+* [OWASP: password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+* [OWASP: JSON Web Token](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html)
+* [RFC 9700: OAuth 2.0 Security BCP (refresh token rotation)](https://datatracker.ietf.org/doc/html/rfc9700)
+* [OWASP: CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+* [OWASP: file upload](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+* [OWASP: SSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
+* [OWASP Top 10 for LLM applications: prompt injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
+* [PostgreSQL row security policies](https://www.postgresql.org/docs/16/ddl-rowsecurity.html)
+* [cryptography: Fernet](https://cryptography.io/en/latest/fernet/)

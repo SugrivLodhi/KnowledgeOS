@@ -22,3 +22,10 @@ environment or correctness reasons. They are recorded here so the docs and code 
 ## Consequences
 Docs refer to the implemented components. Each deviation can be undone by configuration (S3
 endpoint, ports) or confined to one module (agent builder).
+
+## References
+
+* [SeaweedFS (S3 gateway)](https://github.com/seaweedfs/seaweedfs)
+* [Next.js documentation](https://nextjs.org/docs)
+* [Agents SDK: lifecycle hooks (RunHooks)](https://openai.github.io/openai-agents-python/ref/lifecycle/)
+* [Agents SDK: handoffs](https://openai.github.io/openai-agents-python/handoffs/)

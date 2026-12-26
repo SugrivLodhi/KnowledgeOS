@@ -51,7 +51,7 @@ jobs:
             -v "$PWD/infra/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
             chrislusf/seaweedfs:latest server -dir=/data -s3 -s3.port=8333 \
             -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8333/healthz && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8333/healthz && break; sleep 1; done
       - name: Database roles and extensions
         working-directory: .
         run: POSTGRES_USER=knowledgeos POSTGRES_DB=knowledgeos sh infra/docker/postgres/init.sh
@@ -121,7 +121,7 @@ jobs:
       - name: Build and start the stack
         run: |
           docker compose up -d --build
-          for i in $(seq 1 90); do
+          for _ in $(seq 1 90); do
             curl -sf http://127.0.0.1:3000/api/v1/health/ready && exit 0
             sleep 2
           done

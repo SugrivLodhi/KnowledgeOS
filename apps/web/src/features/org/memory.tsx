@@ -1,16 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Pager, useCursorPages } from "@/components/ui/pager";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageHeader, Skeleton } from "@/components/ui/feedback";
 import { Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { useAssistants, useOrgKey } from "@/lib/queries";
-import type { Memory } from "@/lib/types";
+import type { Memory, Page } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 export function MemoryView() {
@@ -19,7 +20,12 @@ export function MemoryView() {
   const assistants = useAssistants();
   const names = new Map(assistants.data?.map((a) => [a.id, a.name]));
   const [content, setContent] = useState("");
-  const list = useQuery({ queryKey: [org, "memory"], queryFn: () => api<Memory[]>("/memory") });
+  const pages = useCursorPages();
+  const list = useQuery({
+    queryKey: [org, "memory", pages.cursor],
+    queryFn: () => api<Page<Memory>>("/memory", { query: { cursor: pages.cursor ?? undefined, limit: 50 } }),
+    placeholderData: keepPreviousData,
+  });
   const refresh = () => qc.invalidateQueries({ queryKey: [org, "memory"] });
   const add = useMutation({
     mutationFn: () => api("/memory", { method: "POST", body: { content } }),
@@ -36,6 +42,7 @@ export function MemoryView() {
     mutationFn: () => api<{ deleted: number }>("/memory", { method: "DELETE" }),
     onSuccess: (r) => {
       toast.success(`Deleted ${r.deleted} memories`);
+      pages.reset();
       void refresh();
     },
   });
@@ -45,7 +52,7 @@ export function MemoryView() {
         title="Memory"
         description="Long-term facts assistants with memory enabled may recall for you. Private to you; delete anything at any time."
         actions={
-          !!list.data?.length && (
+          !!list.data?.items.length && (
             <Button
               variant="outline"
               loading={clear.isPending}
@@ -88,11 +95,11 @@ export function MemoryView() {
       </Card>
       {list.isError && <ErrorState error={list.error} />}
       {list.isLoading && <Skeleton className="h-32" />}
-      {list.data?.length === 0 && (
+      {list.data?.items.length === 0 && !pages.hasPrevious && (
         <EmptyState icon={<Brain className="size-8" />} title="No memories stored" />
       )}
       <ul className="grid gap-2">
-        {list.data?.map((m) => (
+        {list.data?.items.map((m) => (
           <li key={m.id} className="flex items-start justify-between gap-3 rounded-lg border p-3">
             <div className="grid gap-1">
               <p className="text-sm">{m.content}</p>
@@ -114,6 +121,7 @@ export function MemoryView() {
           </li>
         ))}
       </ul>
+      <Pager pages={pages} nextCursor={list.data?.next_cursor} className="mt-3 flex justify-end gap-2" />
     </>
   );
 }

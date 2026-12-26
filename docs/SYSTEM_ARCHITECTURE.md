@@ -167,3 +167,15 @@ Failure recovery has three layers:
 * Streaming: a small SSE parser over `fetch` (POST bodies and auth headers, which `EventSource`
   cannot send) drives a reducer for chat and agent turns.
 * Types: generated from the API's OpenAPI schema (`npm run gen:api`).
+
+## References
+
+* [FastAPI](https://fastapi.tiangolo.com/)
+* [SQLAlchemy asyncio](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
+* [Celery](https://docs.celeryq.dev/en/stable/)
+* [pgvector](https://github.com/pgvector/pgvector)
+* [Next.js](https://nextjs.org/docs)
+* [TanStack Query](https://tanstack.com/query/latest)
+* [shadcn/ui (component pattern used in `src/components/ui`)](https://ui.shadcn.com/)
+* [Docker Compose](https://docs.docker.com/compose/)
+* [Martin Fowler, *MonolithFirst*](https://martinfowler.com/bliki/MonolithFirst.html)

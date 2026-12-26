@@ -33,3 +33,10 @@ idempotency and recovery from a crashed worker.
 * Tasks are thin sync wrappers around async services, so workers need their own engine per process.
 * A recovery path exists for every long-running state, verified in `tests/integration/test_recovery.py`
   and by stopping a worker during ingestion.
+
+## References
+
+* [Celery documentation](https://docs.celeryq.dev/en/stable/)
+* [Celery tasks: retries, acks_late, idempotency](https://docs.celeryq.dev/en/stable/userguide/tasks.html)
+* [arq (alternative considered)](https://arq-docs.helpmanual.io/)
+* [Dramatiq (alternative considered)](https://dramatiq.io/)

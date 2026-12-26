@@ -108,13 +108,15 @@ class Settings(BaseSettings):
     agent_max_turns: int = 10
     agent_timeout_seconds: float = 180.0
 
-    # Agent input guardrail. The pattern screen always runs first; the model classifier then
-    # screens what passes. auto => model classifier only when a real provider is configured.
+    # Input guardrail (agent runs, and chat turns when guardrail_screen_chat). The pattern screen
+    # always runs first; the model classifier then screens what passes.
+    # auto => model classifier only when a real provider is configured.
     guardrail_mode: Literal["auto", "heuristic", "model"] = "auto"
     model_guardrail: str = ""  # empty = model_fast
     guardrail_block_threshold: float = Field(default=0.7, ge=0.0, le=1.0)
     guardrail_fail_closed: bool = False  # block when the classifier call fails (default: allow, log)
     guardrail_max_input_chars: int = 8000
+    guardrail_screen_chat: bool = True  # also screen chat-mode (RAG) messages, not only agent runs
 
     # Conversation context
     history_token_budget: int = 3000

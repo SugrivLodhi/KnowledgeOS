@@ -159,6 +159,13 @@ process, so long tool chains survive client disconnects.
   operation `guardrail`, and the verdict is stored on the run's `guardrail` step. The output
   guardrail trips if the answer contains platform-policy markers (system prompt leak). A trip ends
   the run with a safe message. See [SECURITY.md](SECURITY.md#prompt-injection).
+* **Chat mode is screened too** (`GUARDRAIL_SCREEN_CHAT`, default on). The same layered screen
+  (`app/modules/agents/screening.py`, no Agents SDK dependency) runs alongside history loading and
+  retrieval. Generation waits for its verdict. A blocked turn:
+  * gets a fixed refusal, with no retrieved sources sent to the client and no answer-generation call;
+  * is stored with the verdict in the message metadata;
+  * is audited as `chat.guardrail_blocked`;
+  * returns the verdict in the stream's `done` event.
 * **Limits.** `max_turns` (assistant setting, ≤ 25), wall-clock `timeout_seconds` (≤ 600) via
   `asyncio.wait_for`, per-tool timeout 60 s, provider retries in the OpenAI client.
 * **Human approval.** Tools flagged `needs_approval` (per assistant, or always for non-GET HTTP
@@ -223,3 +230,21 @@ models are the chunk size, `RAG_CANDIDATE_K`, rerank on or off, and the evaluati
 (raise them once a baseline exists). The live suite (`LIVE_OPENAI_API_KEY=sk-… uv run pytest -m openai tests/live`)
 exercises generation, structured output, streaming and embeddings against the real API. It is
 excluded from the default run and skipped without a key.
+
+## References
+
+* [OpenAI API reference: Responses](https://platform.openai.com/docs/api-reference/responses)
+* [OpenAI: structured outputs](https://platform.openai.com/docs/guides/structured-outputs)
+* [OpenAI: function calling](https://platform.openai.com/docs/guides/function-calling)
+* [OpenAI: streaming responses](https://platform.openai.com/docs/guides/streaming-responses)
+* [OpenAI: embeddings](https://platform.openai.com/docs/guides/embeddings)
+* [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)
+* [Agents SDK: guardrails](https://openai.github.io/openai-agents-python/guardrails/)
+* [Agents SDK: human in the loop](https://openai.github.io/openai-agents-python/human_in_the_loop/)
+* [Agents SDK: MCP](https://openai.github.io/openai-agents-python/mcp/)
+* [Agents SDK: tracing](https://openai.github.io/openai-agents-python/tracing/)
+* [Model Context Protocol specification](https://modelcontextprotocol.io/specification)
+* [pgvector](https://github.com/pgvector/pgvector)
+* [PostgreSQL full text search](https://www.postgresql.org/docs/16/textsearch.html)
+* [Reciprocal Rank Fusion (Cormack et al.)](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf)
+* [OWASP Top 10 for LLM applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/)

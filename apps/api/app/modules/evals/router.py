@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.context import TenantCtx
+from app.core.pagination import Page
 from app.core.permissions import OrgPerm
 from app.modules.auth.deps import DbSession, require_org_perm
 from app.modules.evals import service
@@ -66,9 +67,16 @@ async def start_run(dataset_id: uuid.UUID, body: RunConfig, ctx: Manager, sessio
     return await service.start_run(session, ctx, dataset_id, body)
 
 
-@router.get("/runs", response_model=list[RunOut])
-async def list_runs(ctx: Reader, session: DbSession, dataset_id: uuid.UUID | None = None) -> list[RunOut]:
-    return await service.list_runs(session, ctx, dataset_id)
+@router.get("/runs", response_model=Page[RunOut])
+async def list_runs(
+    ctx: Reader,
+    session: DbSession,
+    dataset_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: str | None = None,
+) -> Page[RunOut]:
+    items, nxt = await service.list_runs(session, ctx, dataset_id, limit=limit, cursor=cursor)
+    return Page(items=items, next_cursor=nxt)
 
 
 @router.get("/runs/compare", response_model=RunComparison)

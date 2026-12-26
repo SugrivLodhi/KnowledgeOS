@@ -36,3 +36,15 @@ chat and ingestion are deterministic and gain nothing from an agent loop.
 * The model classifier adds one fast-model call before each agent run. It runs blocking, not in
   parallel, so no tool can execute before the verdict: latency is traded for safety.
 * SDK upgrades need the agent tests to pass, and the version is pinned.
+
+## References
+
+* [OpenAI Agents SDK documentation](https://openai.github.io/openai-agents-python/)
+* [Agents SDK: running agents (max_turns, run results)](https://openai.github.io/openai-agents-python/running_agents/)
+* [Agents SDK: tools](https://openai.github.io/openai-agents-python/tools/)
+* [Agents SDK: guardrails](https://openai.github.io/openai-agents-python/guardrails/)
+* [Agents SDK: human in the loop (tool approval, RunState)](https://openai.github.io/openai-agents-python/human_in_the_loop/)
+* [Agents SDK: handoffs](https://openai.github.io/openai-agents-python/handoffs/)
+* [Agents SDK: tracing](https://openai.github.io/openai-agents-python/tracing/)
+* [Agents SDK: lifecycle hooks (RunHooks)](https://openai.github.io/openai-agents-python/ref/lifecycle/)
+* [OWASP Top 10 for LLM applications: LLM01 prompt injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)

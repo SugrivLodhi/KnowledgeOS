@@ -24,7 +24,7 @@ important are:
 | Object storage | `S3_ENDPOINT_URL` (empty for AWS), `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, `S3_REGION` |
 | Security | `JWT_SECRET` (≥ 32 chars), `ENCRYPTION_KEY` (Fernet), `COOKIE_SECURE`, `COOKIE_DOMAIN`, `CORS_ORIGINS` |
 | AI | `AI_PROVIDER` (`auto`/`openai`/`fake`), `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `MODEL_CHAT_DEFAULT`, `MODEL_FAST`, `MODEL_EVAL_JUDGE`, `MODEL_EMBEDDING`, `EMBEDDING_DIMENSIONS`, `ALLOWED_CHAT_MODELS`, `MODEL_PRICING_JSON`, `OPENAI_TRACING_ENABLED` |
-| Guardrail | `GUARDRAIL_MODE` (`auto`/`heuristic`/`model`), `MODEL_GUARDRAIL`, `GUARDRAIL_BLOCK_THRESHOLD` (0.7), `GUARDRAIL_FAIL_CLOSED` (false), `GUARDRAIL_MAX_INPUT_CHARS` (8000) |
+| Guardrail | `GUARDRAIL_MODE` (`auto`/`heuristic`/`model`), `MODEL_GUARDRAIL`, `GUARDRAIL_BLOCK_THRESHOLD` (0.7), `GUARDRAIL_FAIL_CLOSED` (false), `GUARDRAIL_MAX_INPUT_CHARS` (8000), `GUARDRAIL_SCREEN_CHAT` (true: also screen chat-mode turns) |
 | Limits | `MAX_UPLOAD_MB`, `RATE_LIMIT_PER_MINUTE_USER`, `RATE_LIMIT_PER_MINUTE_AUTH`, `DEFAULT_MONTHLY_TOKEN_QUOTA`, `DEFAULT_REQUESTS_PER_MINUTE` |
 | RAG | `RAG_TOP_K`, `RAG_CANDIDATE_K`, `RAG_CONTEXT_TOKEN_BUDGET`, `RAG_MAX_CHUNKS_PER_DOCUMENT`, `RAG_RRF_K`, `RAG_KEYWORD_RANK` (`ts_rank`/`ts_rank_cd`), `RAG_SEMANTIC_STRATEGY` (`exact` default / `hnsw`; measure recall first with `scripts/hnsw_recall.py`), `RAG_HNSW_MIN_CHUNKS` (20000), `RAG_HNSW_EF_SEARCH` (400), `RAG_HNSW_OVERFETCH` (2) |
 | Retention | `DEFAULT_CONVERSATION_RETENTION_DAYS`, `SOFT_DELETE_PURGE_DAYS` |
@@ -102,7 +102,8 @@ the corresponding services. Requirements:
 ## 5. Release procedure
 
 1. CI green: lint, types, tests with ≥ 80 % coverage, eval gate, web build, e2e, secret scan.
-2. Build and tag images (`IMAGE_TAG=<git sha>`), push to your registry.
+2. Build and tag images (`IMAGE_TAG=<git sha>`), push to your registry. The release workflow
+   below does this automatically.
 3. `migrate` runs `alembic upgrade head` before `api`, `worker` and `beat` start (compose
    `service_completed_successfully`). Migrations are forward-compatible with the previous release
    (expand, deploy, contract) so rolling restarts are safe.
@@ -120,7 +121,39 @@ the corresponding services. Requirements:
 * For parallel builds, `/dev/shm` must be larger than that setting. The compose file sets `shm_size: 2g`. On managed Postgres, check the provider's limit or lower the value.
 * If a concurrent build is interrupted, it leaves an invalid `ix_document_chunks_embedding_hnsw_new`. Re-running the migration drops and rebuilds it.
 
-Rollback: redeploy the previous image tag. Downgrade migrations only if the release added a
+### Continuous delivery (`.github/workflows/release.yml`)
+
+| Trigger | What happens |
+|---|---|
+| CI passes on `main` | Images built from exactly the tested commit and pushed to `ghcr.io/<owner>/knowledgeos-{api,web,mcp-utilities}`, tagged `sha-<12 chars>` and `main` |
+| Tag `vX.Y.Z` pushed | Images also tagged `X.Y.Z` and `X.Y`, then **deployed to production**. The deploy refuses a commit without a green CI run |
+| Manual "Run workflow" | Publish any ref; tick *deploy* to deploy it |
+
+How it works:
+
+* Every image gets a build-provenance attestation and an SBOM.
+* Deployment runs in the GitHub `production` environment. Add required reviewers there to make each deploy a manual approval.
+* Over SSH, the deploy job:
+  1. copies the compose files and `infra/` to `DEPLOY_PATH`;
+  2. logs the host in to GHCR (token sent over stdin);
+  3. pulls the tagged images and runs `up -d --no-build`, so `migrate` runs before the app restarts;
+  4. checks `DEPLOY_URL/api/v1/health/ready`.
+* `.env.prod` with all production secrets stays on the host; CI never sees it.
+
+Configure it in GitHub:
+
+* **Secrets** on the `production` environment:
+  * `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`;
+  * `GHCR_READ_TOKEN`, only needed if the packages are private.
+* **Variable:** `DEPLOY_URL`.
+* Without the secrets, the deploy job is skipped with a notice, and images are only published.
+
+Image names come from `IMAGE_REGISTRY` (for example `ghcr.io/acme/`; empty locally) and `IMAGE_TAG`
+(`local` by default). In the production profile the app services use `pull_policy: missing`, so a
+deployed host runs the published images instead of building.
+
+Rollback: redeploy the previous image tag (run the workflow on the previous tag, or set
+`IMAGE_TAG` on the host and `up -d --no-build`). Downgrade migrations only if the release added a
 non-backward-compatible change (`alembic downgrade -1`; every revision implements `downgrade`, and
 CI runs a down/up round trip).
 
@@ -179,3 +212,12 @@ documents in `processing`, and `recovered_stalled_jobs` log events.
 | API refuses to start in production | Log line `Unsafe production configuration: …` lists the offending settings |
 | Slow first request on Windows dev | Use `127.0.0.1` not `localhost` (IPv6 fallback) |
 | `docker compose build` permission error in Git Bash | Run it from PowerShell (path conversion breaks BuildKit file access) |
+
+## References
+
+* [Docker Compose](https://docs.docker.com/compose/)
+* [GitHub: publishing Docker images (GHCR)](https://docs.github.com/en/actions/publishing-packages/publishing-docker-images)
+* [Celery: workers guide](https://docs.celeryq.dev/en/stable/)
+* [Prometheus Python client (multiprocess mode)](https://prometheus.github.io/client_python/)
+* [structlog](https://www.structlog.org/)
+* [pgvector: HNSW index build options](https://github.com/pgvector/pgvector#hnsw)

@@ -32,3 +32,12 @@ code.
   opt-in `tests/live` suite.
 * Prices change, so the built-in table is a minimal estimate, overridable through `MODEL_PRICING_JSON`.
   Unpriced models are recorded with a cost of 0 and `priced=false`.
+
+## References
+
+* [OpenAI API reference: Responses](https://platform.openai.com/docs/api-reference/responses)
+* [OpenAI: structured outputs](https://platform.openai.com/docs/guides/structured-outputs)
+* [OpenAI: function calling](https://platform.openai.com/docs/guides/function-calling)
+* [OpenAI: streaming responses](https://platform.openai.com/docs/guides/streaming-responses)
+* [OpenAI: embeddings guide](https://platform.openai.com/docs/guides/embeddings)
+* [openai-python SDK](https://github.com/openai/openai-python)

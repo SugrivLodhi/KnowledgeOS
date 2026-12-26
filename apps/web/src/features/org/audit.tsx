@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Pager, useCursorPages } from "@/components/ui/pager";
 import { EmptyState, ErrorState, PageHeader, Skeleton } from "@/components/ui/feedback";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -34,8 +34,8 @@ export function AuditView() {
   const org = useOrgKey();
   const [action, setAction] = useState("");
   const [resourceType, setResourceType] = useState("");
-  const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const cursor = cursors[cursors.length - 1];
+  const pages = useCursorPages();
+  const cursor = pages.cursor;
   const q = useQuery({
     queryKey: [org, "audit", action, resourceType, cursor],
     queryFn: () =>
@@ -44,7 +44,7 @@ export function AuditView() {
       }),
     placeholderData: keepPreviousData,
   });
-  const reset = () => setCursors([null]);
+  const reset = pages.reset;
   return (
     <>
       <PageHeader title="Audit log" description="Append-only record of every change in this organization." />
@@ -116,24 +116,13 @@ export function AuditView() {
           </TBody>
         </Table>
       )}
-      <div className="mt-3 flex justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={cursors.length <= 1}
-          onClick={() => setCursors((c) => c.slice(0, -1))}
-        >
-          Newer
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!q.data?.next_cursor}
-          onClick={() => setCursors((c) => [...c, q.data!.next_cursor!])}
-        >
-          Older
-        </Button>
-      </div>
+      <Pager
+        pages={pages}
+        nextCursor={q.data?.next_cursor}
+        previousLabel="Newer"
+        nextLabel="Older"
+        className="mt-3 flex justify-end gap-2"
+      />
     </>
   );
 }

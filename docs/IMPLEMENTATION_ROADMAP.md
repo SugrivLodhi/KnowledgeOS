@@ -42,8 +42,8 @@ Ordered by expected value:
      * `halfvec` storage to halve the bytes read.
      * More API workers.
    * See [PERFORMANCE.md](PERFORMANCE.md).
-3. **Guardrail tuning.** The model classifier is built. Measure its false-positive rate with real
-   traffic, and consider screening plain chat mode as well.
+3. **Guardrail tuning.** The model classifier is built and screens agent and chat turns. Measure
+   its false-positive rate with real traffic and tune `GUARDRAIL_BLOCK_THRESHOLD`.
 4. **Agent handoffs.** Add a specialist compare/extract agent where single-agent tool use is not
    enough.
 5. **SSO (OIDC/SAML)** issuing the same access and refresh tokens.

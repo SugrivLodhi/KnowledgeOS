@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.context import TenantCtx
 from app.core.db import utcnow
 from app.core.errors import NotFoundError
+from app.core.pagination import build_page, paginate_query
 from app.modules.audit import service as audit
 from app.modules.memory.models import MemoryRecord
 from app.modules.observability.service import UsageCtx, embed
@@ -67,9 +68,13 @@ async def create(
     return rec
 
 
-async def list_mine(session: AsyncSession, ctx: TenantCtx) -> list[MemoryRecord]:
-    stmt = select(MemoryRecord).where(MemoryRecord.user_id == ctx.user_id).order_by(MemoryRecord.created_at.desc())
-    return list((await session.execute(stmt)).scalars())
+async def list_mine(
+    session: AsyncSession, ctx: TenantCtx, *, limit: int = 50, cursor: str | None = None
+) -> tuple[list[MemoryRecord], str | None]:
+    """The caller's own records, newest first, keyset-paginated."""
+    stmt = select(MemoryRecord).where(MemoryRecord.user_id == ctx.user_id)
+    rows = list((await session.execute(paginate_query(stmt, MemoryRecord, limit=limit, cursor=cursor))).scalars())
+    return build_page(rows, limit)
 
 
 async def delete_one(session: AsyncSession, ctx: TenantCtx, memory_id: uuid.UUID) -> None:
