@@ -17,7 +17,7 @@ in this environment is listed under *Known gaps*, not claimed.
 | Smoke script vs. dev stack | passed |
 | Production profile (Caddy TLS, no exposed datastores) | validated locally: all services healthy, HTTPS 200 with HSTS, HTTP→HTTPS 308, smoke passed over HTTPS |
 | Secret scan (gitleaks, full history) | no leaks |
-| Workflows (actionlint) | `ci.yml` and `release.yml` clean. Neither has run on GitHub (no remote) |
+| GitHub Actions | CI green (run 51949892616); Release published all three images (run 51950576472); actionlint clean |
 | Performance | documented in [PERFORMANCE.md](PERFORMANCE.md) (300 docs / 6,216 chunks) |
 
 ## Phases
@@ -45,10 +45,11 @@ in this environment is listed under *Known gaps*, not claimed.
    against a mocked HTTP transport, and `tests/live` (4 tests) is ready but has **not been run**.
    Model names in settings (`gpt-5.6-luna`, `gpt-5.4-mini`) must be checked against your account
    before production.
-2. **CI/CD workflows not executed on GitHub.** The repository has no remote.
-   * `ci.yml`: every step was run locally.
-   * `release.yml` (publish images to GHCR, then deploy over SSH on version tags): passes actionlint, and its remote token handling was simulated locally.
-   * Neither workflow has run in Actions, and the deploy has never targeted a real host.
+2. **Production deploy never exercised.** CI and Release run on GitHub. On 2026-12-26, commit
+   `8de881a`:
+   * CI run 51949892616 passed all four jobs.
+   * Release run 51950576472 published `ghcr.io/sugrivlodhi/knowledgeos-{api,web,mcp-utilities}` (`main`, `sha-8de881a797d2`).
+   * The deploy job was skipped because no `production` environment secrets are configured, so the SSH deploy has never targeted a real host.
 3. **Model guardrail tested only with simulated verdicts.** The layered input guardrail (patterns
    plus a fast-model classifier) is covered by 8 tests with a patched offline verdict. The real
    classifier prompt has not been run against OpenAI, and its false-positive rate is unknown.
