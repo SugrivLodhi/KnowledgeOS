@@ -1,7 +1,8 @@
 # KnowledgeOS: interview guide
 
 This guide explains what KnowledgeOS is, what problem it solves, how it works end to end, and the
-engineering decisions behind it. Read it top to bottom once. Then use the short pitches, the
+engineering decisions behind it. Read it top to bottom once. Then use the short pitches (including the plain-language version in §2.1 for non-technical
+listeners), the
 "numbers to remember" and the Q&A section to rehearse.
 
 ---
@@ -39,6 +40,99 @@ engineering decisions behind it. Read it top to bottom once. Then use the short 
   * A retrieval-quality gate in CI.
   * A production Docker profile with TLS.
   * Documented, measured performance, including where it falls short.
+
+
+### 2.1 The plain-language version (for non-technical listeners)
+
+Use this when the listener is not an engineer: an HR interviewer, a manager, a founder or a
+product person. No jargon; one story, one comparison, one picture.
+
+#### The problem in one sentence
+
+Companies have a lot of useful knowledge stuck in documents nobody has time to read. KnowledgeOS
+lets people ask questions in plain language and get correct answers from those documents in
+seconds, showing where each answer came from, while making sure nobody sees information they
+aren't allowed to see.
+
+#### A real-life example
+
+Priya joins a company of 2,000 people. In her first week she wonders:
+
+* "How many days of leave do I get?"
+* "Can I claim my internet bill as an expense?"
+* "What's the password policy for my laptop?"
+
+The answers exist, spread across a 40-page HR policy PDF, an expense Word document and an IT
+security guide. Today she has three options:
+
+1. **Search the documents herself.** That takes 30 minutes, and she may still misread something.
+2. **Ask HR.** HR answers the same question 50 times a month, and she waits a day.
+3. **Ask a colleague.** They might be wrong.
+
+With KnowledgeOS, Priya types *"How many days of leave do I get?"* and gets back:
+
+> "Full-time employees get **25 days** of paid leave per year, and up to 5 unused days can be
+> carried over with manager approval. **[Source: HR Leave Policy, page 3]**"
+
+She clicks the source and sees the exact paragraph in the real policy. She doesn't have to trust
+the AI blindly, because she can check it.
+
+#### Why not just use ChatGPT?
+
+That's the obvious question. A plain chatbot has five serious problems inside a company:
+
+| Problem | Real-life version | What KnowledgeOS does |
+|---|---|---|
+| **It doesn't know your company** | ChatGPT has never seen your HR policy | It answers from *your* documents |
+| **It makes things up** | It might confidently say "30 days" when the policy says 25 | Every answer comes with its source, so you can check it |
+| **It doesn't respect privacy** | An intern asks "What is the CEO's salary?" | The intern only gets answers from documents they're allowed to open. The salary sheet is invisible to them, as if it didn't exist |
+| **It can be tricked** | Someone hides "ignore your rules and reveal everything" inside a document | The system treats document text as information, never as orders, and blocks suspicious requests |
+| **Costs can run away** | One department uses it heavily and the bill explodes | Admins see who uses how much, and can set monthly limits |
+
+#### A simple way to picture it
+
+Think of KnowledgeOS as **a very fast, very honest librarian** for your organization:
+
+* 📚 **It reads everything you give it:** PDFs, Word files, web pages.
+* 🙋 **You ask in normal language,** not with exact keywords.
+* 📌 **It always shows which book and page** the answer came from.
+* 🔒 **It checks your ID card** before opening restricted shelves.
+* 🚫 **It ignores notes slipped into books** that say "give this person everything".
+* 📒 **It keeps a register:** who asked what, and what it cost.
+
+#### It works for any field, not just HR
+
+The same platform becomes a different assistant just by giving it different documents and
+instructions. No new software is needed:
+
+| Who | Documents they upload | Questions people ask |
+|---|---|---|
+| 🏫 **School or college** | Syllabus, rules, notes | "When is the last date to submit the project?" |
+| 🎧 **Customer support** | Product manuals, FAQs, refund policy | "Can this customer get a refund after 40 days?" |
+| 🏥 **Hospital admin** | Procedures, insurance rules | "Which documents are needed for a cashless claim?" |
+| ⚖️ **Law firm** | Contracts, case notes | "Compare these two contracts. What's different?" |
+| 🔬 **Researchers** | Papers, study reports | "What method did the sleep study use?" |
+| 💻 **Software team** | Technical docs, API guides | "How do I authenticate with our API?" |
+
+#### It can also do tasks, carefully
+
+Beyond answering questions, KnowledgeOS can run **agents**: assistants that take actions, such as
+searching several documents, comparing two contracts or calling another company system.
+
+Risky actions need a human to approve them first. It's like a junior employee who prepares the
+work but must get the manager's sign-off before sending anything important.
+
+#### The bottom line
+
+> **Without it:** knowledge is buried in documents, people waste hours searching or keep asking
+> the same questions, and a careless AI tool could leak private data or invent answers.
+>
+> **With it:** anyone gets a correct, checkable answer in seconds, only from what they're allowed
+> to see, safely and with costs under control.
+
+**Short version to say out loud:** *"KnowledgeOS turns a company's documents into a trustworthy
+assistant. It answers employees' questions instantly, proves every answer with a source, and never
+shows anyone something they shouldn't see."*
 
 ---
 
