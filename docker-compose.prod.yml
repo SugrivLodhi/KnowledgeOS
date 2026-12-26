@@ -62,23 +62,27 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
 
   migrate:
+    env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
 
   api:
     <<: *restart
     ports: !reset []
+    env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers",
               "--forwarded-allow-ips", "*", "--workers", "${API_WORKERS:-2}"]
 
   worker:
     <<: *restart
+    env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO",
               "--concurrency=${WORKER_CONCURRENCY:-4}", "-Q", "default,ingestion,agents,evals"]
 
   beat:
     <<: *restart
+    env_file: !reset []   # never read the dev .env in production
     environment: *prod-env
 
   web:

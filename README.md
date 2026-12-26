@@ -27,6 +27,9 @@ Without `OPENAI_API_KEY` the platform runs on a deterministic **fake provider**.
 citations, agent tool calls, approvals and evaluation all work, but answers are templated. Set the
 key (and `AI_PROVIDER=openai` or leave `auto`) to use real models.
 
+> Settings in `.env` (models, guardrail, RAG, quotas) reach the containers through `env_file`;
+> recreate them after editing it: `docker compose up -d`.
+
 > **Windows / Git Bash:** run `docker compose build` from PowerShell; Git Bash path conversion
 > breaks BuildKit's Dockerfile access. Use `127.0.0.1` rather than `localhost` in URLs; IPv6
 > fallback adds about 2 s per connection on Windows.

@@ -66,6 +66,9 @@ services:
   migrate:
     image: knowledgeos-api:${IMAGE_TAG:-local}
     build: { context: ./apps/api, dockerfile: Dockerfile }
+    # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
+    # environment below wins for container-specific values (database, Redis, S3 URLs).
+    env_file: [{ path: .env, required: false }]
     environment: *api-env
     command: ["alembic", "upgrade", "head"]
     depends_on:
@@ -74,6 +77,9 @@ services:
   api:
     image: knowledgeos-api:${IMAGE_TAG:-local}
     pull_policy: never
+    # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
+    # environment below wins for container-specific values (database, Redis, S3 URLs).
+    env_file: [{ path: .env, required: false }]
     environment: *api-env
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
     ports: ["127.0.0.1:8000:8000"]
@@ -90,6 +96,9 @@ services:
   worker:
     image: knowledgeos-api:${IMAGE_TAG:-local}
     pull_policy: never
+    # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
+    # environment below wins for container-specific values (database, Redis, S3 URLs).
+    env_file: [{ path: .env, required: false }]
     environment: *api-env
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=2", "-Q", "default,ingestion,agents,evals"]
     depends_on:
@@ -100,6 +109,9 @@ services:
   beat:
     image: knowledgeos-api:${IMAGE_TAG:-local}
     pull_policy: never
+    # .env supplies optional settings (models, guardrail, RAG, quotas); the explicit
+    # environment below wins for container-specific values (database, Redis, S3 URLs).
+    env_file: [{ path: .env, required: false }]
     environment: *api-env
     command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     depends_on:
